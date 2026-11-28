@@ -19,30 +19,11 @@ const (
 )
 
 type Agent struct {
+	id             int32
 	x, y           int
 	state          HealthState
 	timesInfected  int
 	infectionTimer int
-}
-
-func (a *Agent) handleInfectionTimer(w *World) {
-	// Role death check
-	chance := rng.Float64()
-	if chance < w.deathChance {
-		a.state = StateDead
-		w.infectedCountNow--
-		return
-	}
-	a.infectionTimer--
-	if a.infectionTimer <= 0 {
-		a.timesInfected++
-		if a.timesInfected >= 5 {
-			a.state = StateImmune
-		} else {
-			a.state = StateHealthy
-		}
-		w.infectedCountNow--
-	}
 }
 
 func (a *Agent) Draw(screen *ebiten.Image) {
@@ -60,24 +41,6 @@ func (a *Agent) Draw(screen *ebiten.Image) {
 	}
 
 	vector.StrokeRect(screen, float32(a.x+gridOffset), float32(a.y+gridOffset), 1, 1, 1, colour, false)
-
-}
-
-func (a *Agent) checkDirection(w *World, x int, y int) {
-	if x < 0 || x >= w.w || y < 0 || y >= w.h {
-		return
-	}
-
-	target := w.grid[x][y]
-	if target == nil || target.state != StateHealthy {
-		return
-	}
-	shouldInfect := rng.Float64() < w.infectionChance
-	if shouldInfect {
-		target.state = StateInfected
-		target.infectionTimer = w.infectionDuration
-		w.infectedCountNow++
-	}
 }
 
 func (a *Agent) isInfected() bool {
@@ -85,6 +48,11 @@ func (a *Agent) isInfected() bool {
 }
 
 func (a *Agent) escape(w *World) (int, int, bool) {
+	// Single-lookup fast path using the stamped danger map (item 8).
+	if w.danger[a.y*w.w+a.x] == 0 {
+		return a.x, a.y, false
+	}
+
 	closestInfectedDist := 999
 	infX, infY := -1, -1
 	foundInfected := false
@@ -94,9 +62,8 @@ func (a *Agent) escape(w *World) (int, int, bool) {
 		for dy := -scanRadius; dy <= scanRadius; dy++ {
 			nx, ny := a.x+dx, a.y+dy
 			if nx >= 0 && nx < w.w && ny >= 0 && ny < w.h && (dx != 0 || dy != 0) {
-				target := w.grid[nx][ny]
-
-				if target != nil && target.state == StateInfected {
+				id := w.grid[ny*w.w+nx]
+				if id != emptyCell && w.agents[id].state == StateInfected {
 					dist := dx*dx + dy*dy
 					if dist < closestInfectedDist {
 						closestInfectedDist = dist
@@ -141,7 +108,7 @@ func (a *Agent) find(w *World) (int, int, bool) {
 			if (dx == 0 && dy == 0) || nx < 0 || nx >= w.w || ny < 0 || ny >= w.h {
 				continue
 			}
-			if t := w.grid[nx][ny]; t != nil && t.state == StateHealthy {
+			if id := w.grid[ny*w.w+nx]; id != emptyCell && w.agents[id].state == StateHealthy {
 				if d := dx*dx + dy*dy; d < bestDist {
 					bestDist, tx, ty, found = d, nx, ny, true
 				}

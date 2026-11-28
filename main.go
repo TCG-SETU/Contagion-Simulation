@@ -4,12 +4,13 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"math/rand"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-var rng *rand.Rand
+// simulationWorkers controls the number of parallel simulation workers.
+// Set to 0 to use runtime.GOMAXPROCS(0).
+var simulationWorkers = 0
 
 func clamp(a, min, max int) int {
 	if a < min {
@@ -53,10 +54,9 @@ func main() {
 		DeathChance:       0.00001,
 		InfectionDuration: 200,
 		Seed:              *seed,
+		Workers:           simulationWorkers,
 		HideDead:          *hideDead,
 	}
-	rng = rand.New(rand.NewSource(cfg.Seed))
-
 	if *headless {
 		runHeadless(New(cfg), *maxSteps)
 		return
@@ -67,7 +67,9 @@ func main() {
 	ebiten.SetWindowSize(screenWidth*2, screenHeight*2)
 	ebiten.SetWindowTitle("Contagion")
 
-	if err := ebiten.RunGame(game); err != nil {
+	err := ebiten.RunGame(game)
+	game.Close()
+	if err != nil {
 		log.Fatal(err)
 	}
 

@@ -3,11 +3,12 @@ package main
 import (
 	"fmt"
 	"image/color"
+	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/vector"
+	"golang.org/x/image/colornames"
 )
 
 type GameState int
@@ -27,73 +28,199 @@ const (
 const (
 	screenWidth  = 600
 	screenHeight = 500
+	gridOffset   = 50
 )
 
+type agentSnapshot struct {
+	x, y  int
+	state HealthState
+}
+
+type renderSnapshot struct {
+	agents    []agentSnapshot
+	counts    Counts
+	iteration int
+	done      bool
+}
+
+// snapshotTripleBuffer exchanges snapshots between the background simulation
+// goroutine and Ebitengine's Draw thread without blocking or allocating.
+type snapshotTripleBuffer struct {
+	mu      sync.Mutex
+	buffers [3]renderSnapshot
+	ready   int
+	reading int
+	writing int
+}
+
+func newSnapshotTripleBuffer(w *World) *snapshotTripleBuffer {
+	tb := &snapshotTripleBuffer{
+		ready:   0,
+		reading: -1,
+		writing: 1,
+	}
+	for i := range tb.buffers {
+		tb.buffers[i].agents = make([]agentSnapshot, len(w.agents))
+	}
+	tb.fillBuffer(0, w)
+	return tb
+}
+
+func (tb *snapshotTripleBuffer) fillBuffer(idx int, w *World) {
+	buf := &tb.buffers[idx]
+	for i := range w.agents {
+		buf.agents[i] = agentSnapshot{
+			x:     w.agents[i].x,
+			y:     w.agents[i].y,
+			state: w.agents[i].state,
+		}
+	}
+	buf.counts = w.Counts()
+	buf.iteration = w.iteration
+	buf.done = w.Done()
+}
+
+func (tb *snapshotTripleBuffer) publish(w *World) {
+	tb.mu.Lock()
+	idx := tb.writing
+	tb.mu.Unlock()
+
+	tb.fillBuffer(idx, w)
+
+	tb.mu.Lock()
+	tb.ready, tb.writing = idx, tb.ready
+	if tb.writing == tb.reading {
+		tb.writing = 3 - tb.ready - tb.reading
+	}
+	tb.mu.Unlock()
+}
+
+func (tb *snapshotTripleBuffer) acquireRead() *renderSnapshot {
+	tb.mu.Lock()
+	idx := tb.ready
+	tb.reading = idx
+	tb.mu.Unlock()
+	return &tb.buffers[idx]
+}
+
+func (tb *snapshotTripleBuffer) releaseRead() {
+	tb.mu.Lock()
+	tb.reading = -1
+	tb.mu.Unlock()
+}
+
 type Game struct {
-	world      *World
-	cleanupBus *cleanupBus
+	world     *World
+	snapshots *snapshotTripleBuffer
+	pixels    []byte
+	bgPixels  []byte
+	hideDead  bool
+
+	mu       sync.Mutex
+	cond     *sync.Cond
+	paused   bool
+	stepOnce bool
+	closed   bool
+	simDone  chan struct{}
 }
 
-const gridOffset = 50
+func newGame(cfg Config) *Game {
+	w := New(cfg)
+	bg := color.RGBA{R: 46, G: 7, B: 29, A: 0xFF}
+	pixelLen := screenWidth * screenHeight * 4
+	bgPixels := make([]byte, pixelLen)
+	for i := 0; i < pixelLen; i += 4 {
+		bgPixels[i] = bg.R
+		bgPixels[i+1] = bg.G
+		bgPixels[i+2] = bg.B
+		bgPixels[i+3] = bg.A
+	}
 
-// cleanupBus is a small blue bus that drives across the grid. Its front edge
-// is the cleanup line: every dead agent behind it is removed from the world.
-type cleanupBus struct {
-	x int
+	g := &Game{
+		world:     w,
+		snapshots: newSnapshotTripleBuffer(w),
+		pixels:    make([]byte, pixelLen),
+		bgPixels:  bgPixels,
+		hideDead:  cfg.HideDead,
+		simDone:   make(chan struct{}),
+	}
+	g.cond = sync.NewCond(&g.mu)
+
+	go g.runSimulation()
+	return g
 }
 
-func (b *cleanupBus) update(w *World) bool {
-	b.x += 8
-	w.RemoveDeadThrough(b.x - gridOffset)
-	return b.x > gridOffset+w.w+60
+func (g *Game) runSimulation() {
+	defer close(g.simDone)
+	for {
+		g.mu.Lock()
+		for !g.closed && (g.paused && !g.stepOnce) {
+			g.cond.Wait()
+		}
+		if g.closed {
+			g.mu.Unlock()
+			return
+		}
+		g.stepOnce = false
+		g.mu.Unlock()
+
+		if g.world.Done() {
+			g.snapshots.publish(g.world)
+			return
+		}
+
+		g.world.Step()
+		g.snapshots.publish(g.world)
+	}
 }
 
-func (b *cleanupBus) draw(screen *ebiten.Image, w *World) {
-	const (
-		busWidth  = 56
-		busHeight = 24
-	)
-	y := screenHeight/2 - busHeight/2
-
-	// A subtle vertical sweep shows that the bus is collecting agents across
-	// the whole simulation grid, rather than just those on the road.
-	vector.DrawFilledRect(screen, float32(gridOffset), float32(gridOffset), float32(b.x-gridOffset), float32(w.h), color.RGBA{R: 45, G: 135, B: 220, A: 24}, false)
-	vector.DrawFilledRect(screen, float32(b.x-busWidth), float32(y), busWidth, busHeight, color.RGBA{R: 31, G: 112, B: 201, A: 0xFF}, false)
-	vector.DrawFilledRect(screen, float32(b.x-busWidth+8), float32(y+5), 12, 8, color.RGBA{R: 180, G: 225, B: 255, A: 0xFF}, false)
-	vector.DrawFilledRect(screen, float32(b.x-busWidth+24), float32(y+5), 12, 8, color.RGBA{R: 180, G: 225, B: 255, A: 0xFF}, false)
-	vector.DrawFilledRect(screen, float32(b.x-busWidth+41), float32(y+5), 8, 8, color.RGBA{R: 180, G: 225, B: 255, A: 0xFF}, false)
-	vector.DrawFilledCircle(screen, float32(b.x-busWidth+12), float32(y+busHeight), 4, color.RGBA{R: 20, G: 25, B: 35, A: 0xFF}, false)
-	vector.DrawFilledCircle(screen, float32(b.x-12), float32(y+busHeight), 4, color.RGBA{R: 20, G: 25, B: 35, A: 0xFF}, false)
+func (g *Game) Close() {
+	g.mu.Lock()
+	g.closed = true
+	g.cond.Broadcast()
+	g.mu.Unlock()
+	<-g.simDone
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
+	snap := g.snapshots.acquireRead()
+	defer g.snapshots.releaseRead()
 
-	screen.Fill(color.RGBA{R: 46, G: 7, B: 29, A: 0xFF})
+	copy(g.pixels, g.bgPixels)
 
-	var c = Counts{}
-
-	for _, agent := range g.world.Agents() {
-		if !(g.world.hideDead && agent.state == StateDead) {
-			agent.Draw(screen)
+	for _, agent := range snap.agents {
+		if g.hideDead && agent.state == StateDead {
+			continue
 		}
 
+		px := agent.x + gridOffset
+		py := agent.y + gridOffset
+		if px < 0 || px >= screenWidth || py < 0 || py >= screenHeight {
+			continue
+		}
+
+		var c color.RGBA
 		switch agent.state {
-		case StateHealthy:
-			c.Healthy++
 		case StateInfected:
-			c.Infected++
+			c = colornames.Red
 		case StateDead:
-			c.Dead++
+			c = colornames.Darkgrey
 		case StateImmune:
-			c.Immune++
+			c = colornames.Cyan
 		default:
-			panic("unhandled default case")
+			c = colornames.Green
 		}
-	}
-	if g.cleanupBus != nil {
-		g.cleanupBus.draw(screen, g.world)
+
+		offset := (py*screenWidth + px) * 4
+		g.pixels[offset] = c.R
+		g.pixels[offset+1] = c.G
+		g.pixels[offset+2] = c.B
+		g.pixels[offset+3] = c.A
 	}
 
+	screen.WritePixels(g.pixels)
+
+	c := snap.counts
 	status := ""
 	switch {
 	case c.Infected == 0:
@@ -102,13 +229,17 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		status = "\nEveryone is infected!"
 	}
 
+	g.mu.Lock()
+	isPaused := g.paused
+	g.mu.Unlock()
+
 	paused := ""
-	if g.world.gameState == pauseState {
+	if isPaused {
 		paused = "  [PAUSED - N to step]"
 	}
 
 	ebitenutil.DebugPrint(screen, fmt.Sprintf(
-		"TPS: %0.1f  FPS: %0.1f%s  [B: cleanup bus]\n"+
+		"TPS: %0.1f  FPS: %0.1f%s\n"+
 			"Iteration: %d\n"+
 			"Healthy:  %d\n"+
 			"Infected: %d\n"+
@@ -116,7 +247,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			"Dead:     %d\n"+
 			"Total:    %d%s",
 		ebiten.ActualTPS(), ebiten.ActualFPS(), paused,
-		g.world.iteration, c.Healthy, c.Infected, c.Immune, c.Dead,
+		snap.iteration, c.Healthy, c.Infected, c.Immune, c.Dead,
 		c.Healthy+c.Infected+c.Dead+c.Immune, status,
 	))
 }
@@ -126,55 +257,34 @@ func (g *Game) Layout(int, int) (int, int) {
 }
 
 func (g *Game) Update() error {
-
 	if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
-		if g.world.gameState == simulationState {
+		g.mu.Lock()
+		g.paused = !g.paused
+		if g.paused {
 			g.world.gameState = pauseState
-		} else if g.world.gameState == pauseState {
+		} else {
 			g.world.gameState = simulationState
 		}
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyB) && g.cleanupBus == nil && g.world.Counts().Dead > 0 {
-		g.cleanupBus = &cleanupBus{x: gridOffset - 1}
-	}
-
-	if g.cleanupBus != nil {
-		if g.cleanupBus.update(g.world) {
-			g.cleanupBus = nil
-		}
-		return nil
+		g.cond.Broadcast()
+		g.mu.Unlock()
 	}
 
-	if g.world.Done() {
-		if g.world.Counts().Dead > 0 {
-			g.cleanupBus = &cleanupBus{x: gridOffset - 1}
+	if inpututil.IsKeyJustPressed(ebiten.KeyN) {
+		g.mu.Lock()
+		if g.paused {
+			g.stepOnce = true
+			g.cond.Broadcast()
 		}
-		return nil
+		g.mu.Unlock()
 	}
-
-	if g.world.gameState == pauseState {
-		if inpututil.IsKeyJustPressed(ebiten.KeyN) {
-			g.world.Step()
-		}
-		return nil
-	}
-	g.world.Step()
 
 	return nil
 }
 
-func newGame(cfg Config) *Game {
-	g := Game{}
-	g.world = New(cfg)
-	return &g
-}
-
 func (g *Game) stats() string {
-
 	c := g.world.Counts()
 
 	return fmt.Sprintf(
 		"Game Stats: Size: {%d, %d}  Agents: %d  Starting-Infected: %d  Infection Rate: %f  Infection Duration: %d \nEnd-Agents: %d End-Infected: %d",
 		g.world.w, g.world.h, g.world.agentsCount, g.world.initialInfected, g.world.infectionChance, g.world.infectionDuration, g.world.agentsCount, c.Infected)
-
 }
