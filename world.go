@@ -54,14 +54,14 @@ func New(cfg Config) *World {
 	w.m.LoadMask()
 
 	w.towns = [townCount]Town{
-		{cx: 255 + 53, cy: 165 + 53, radius: 53},
-		{cx: 146 + 44, cy: 367 + 44, radius: 44},
-		{cx: 409 + 58, cy: 531 + 58, radius: 58},
-		{cx: 285 + 50, cy: 774 + 50, radius: 50},
-		{cx: 726 + 44, cy: 642 + 44, radius: 44},
-		{cx: 684 + 45, cy: 172 + 45, radius: 45},
-		{cx: 505 + 36, cy: 287 + 36, radius: 36},
-		{cx: 84 + 40, cy: 656 + 40, radius: 40},
+		{cx: (255 + 53) * mapScale, cy: (165 + 53) * mapScale, radius: 53 * mapScale},
+		{cx: (146 + 44) * mapScale, cy: (367 + 44) * mapScale, radius: 44 * mapScale},
+		{cx: (409 + 58) * mapScale, cy: (531 + 58) * mapScale, radius: 58 * mapScale},
+		{cx: (285 + 50) * mapScale, cy: (774 + 50) * mapScale, radius: 50 * mapScale},
+		{cx: (726 + 44) * mapScale, cy: (642 + 44) * mapScale, radius: 44 * mapScale},
+		{cx: (684 + 45) * mapScale, cy: (172 + 45) * mapScale, radius: 45 * mapScale},
+		{cx: (505 + 36) * mapScale, cy: (287 + 36) * mapScale, radius: 36 * mapScale},
+		{cx: (84 + 40) * mapScale, cy: (656 + 40) * mapScale, radius: 40 * mapScale},
 	}
 
 	// Build each town's Flow field
@@ -214,14 +214,4 @@ func clampToMap(m *Map, oldX, oldY, newX, newY int) (int, int) {
 		return x, y
 	}
 	return oldX, oldY
-}
-
-func locationToDirection(a, b, positive, negative int) int {
-	val := 0
-	if a > b {
-		val = positive
-	} else if a < b {
-		val = negative
-	}
-	return val
 }

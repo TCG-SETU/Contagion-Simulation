@@ -12,6 +12,8 @@ import (
 
 var directions = [8][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}
 
+const mapScale = 2
+
 type Map struct {
 	Image, ImageMask string
 	ebitenImg        *ebiten.Image
@@ -59,19 +61,19 @@ func (m *Map) LoadMask() {
 	}(mapImageMaskFile)
 
 	m.imgMask, _, err = image.Decode(mapImageMaskFile)
+	if err != nil {
+		panic(err)
+	}
+
 	// Save safe squares at load-time to prevent RGBA.at() overhead
 	bounds := m.imgMask.Bounds()
-	m.mw, m.mh = bounds.Dx(), bounds.Dy()
+	m.mw, m.mh = bounds.Dx()*mapScale, bounds.Dy()*mapScale
 	m.safe = make([]bool, m.mw*m.mh)
 	for y := 0; y < m.mh; y++ {
 		for x := 0; x < m.mw; x++ {
-			r, g, b, _ := m.imgMask.At(bounds.Min.X+x, bounds.Min.Y+y).RGBA()
+			r, g, b, _ := m.imgMask.At(bounds.Min.X+x/mapScale, bounds.Min.Y+y/mapScale).RGBA()
 			m.safe[y*m.mw+x] = !(r == 0 && g == 0 && b == 0)
 		}
-	}
-
-	if err != nil {
-		panic(err)
 	}
 }
 

@@ -19,10 +19,10 @@ func main() {
 	flag.Parse()
 
 	cfg := Config{
-		Width:             1000,
-		Height:            1000,
+		Width:             1000 * mapScale,
+		Height:            1000 * mapScale,
 		Agents:            10000,
-		InitialInfected:   20,
+		InitialInfected:   100,
 		InfectionChance:   0.3,
 		DeathChance:       0.00001,
 		InfectionDuration: 300,
