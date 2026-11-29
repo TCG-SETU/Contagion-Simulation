@@ -43,6 +43,8 @@ func main() {
 	maxSteps := flag.Int("max-steps", 10000, "step limit in headless mode")
 	seed := flag.Int64("seed", 42, "RNG seed")
 	hideDead := flag.Bool("hide-dead", false, "hide dead window")
+	mode := flag.String("mode", "parallel", "simulation mode: serial or parallel")
+	workers := flag.Int("workers", simulationWorkers, "worker count in parallel mode (0 = GOMAXPROCS)")
 	flag.Parse()
 
 	cfg := Config{
@@ -54,7 +56,8 @@ func main() {
 		DeathChance:       0.00001,
 		InfectionDuration: 200,
 		Seed:              *seed,
-		Workers:           simulationWorkers,
+		Mode:              *mode,
+		Workers:           *workers,
 		HideDead:          *hideDead,
 	}
 	if *headless {

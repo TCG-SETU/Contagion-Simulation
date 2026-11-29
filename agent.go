@@ -48,8 +48,7 @@ func (a *Agent) isInfected() bool {
 }
 
 func (a *Agent) escape(w *World) (int, int, bool) {
-	// Single-lookup fast path using the stamped danger map (item 8).
-	if w.danger[a.y*w.w+a.x] == 0 {
+	if len(w.danger) > 0 && w.danger[a.y*w.w+a.x] == 0 {
 		return a.x, a.y, false
 	}
 
