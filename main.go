@@ -23,13 +23,13 @@ func main() {
 	flag.Parse()
 
 	cfg := Config{
-		Width:             1000,
-		Height:            1000,
-		Agents:            1000,
-		InitialInfected:   20,
+		Width:             1000 * mapScale,
+		Height:            1000 * mapScale,
+		Agents:            10000,
+		InitialInfected:   100,
 		InfectionChance:   0.3,
 		DeathChance:       0.00001,
-		InfectionDuration: 200,
+		InfectionDuration: 300,
 		Seed:              *seed,
 		HideDead:          *hideDead,
 	}

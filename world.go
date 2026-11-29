@@ -25,7 +25,7 @@ type World struct {
 	deathChance       float64
 	hideDead          bool
 	gameState         GameState
-	towns             [5]Town
+	towns             [townCount]Town
 }
 
 // New validates the requested population and builds all world data in one place so the simulation starts with consistent dimensions, agents, towns, and counts.
@@ -58,11 +58,20 @@ func New(cfg Config) *World {
 	w.m.LoadMask()
 
 	w.towns = [townCount]Town{
-		{146 + 44, 367 + 44, 44},
-		{409 + 58, 531 + 58, 58},
-		{285 + 50, 774 + 50, 50},
-		{726 + 44, 642 + 44, 44},
-		{684 + 45, 172 + 45, 45}}
+		{cx: (255 + 53) * mapScale, cy: (165 + 53) * mapScale, radius: 53 * mapScale},
+		{cx: (146 + 44) * mapScale, cy: (367 + 44) * mapScale, radius: 44 * mapScale},
+		{cx: (409 + 58) * mapScale, cy: (531 + 58) * mapScale, radius: 58 * mapScale},
+		{cx: (285 + 50) * mapScale, cy: (774 + 50) * mapScale, radius: 50 * mapScale},
+		{cx: (726 + 44) * mapScale, cy: (642 + 44) * mapScale, radius: 44 * mapScale},
+		{cx: (684 + 45) * mapScale, cy: (172 + 45) * mapScale, radius: 45 * mapScale},
+		{cx: (505 + 36) * mapScale, cy: (287 + 36) * mapScale, radius: 36 * mapScale},
+		{cx: (84 + 40) * mapScale, cy: (656 + 40) * mapScale, radius: 40 * mapScale},
+	}
+
+	// Build each town's Flow field
+	for i, t := range w.towns {
+		w.towns[i].flowField = w.m.BuildFlowField(t.cx, t.cy)
+	}
 
 	w.initialInfected = cfg.InitialInfected
 	w.hideDead = cfg.HideDead
