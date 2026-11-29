@@ -17,19 +17,23 @@ const (
 	pauseState
 )
 
+// Screen dimensions constants
 const (
 	screenWidth  = 1080
 	screenHeight = 1080
 )
 
+// Game constants
 type Game struct {
 	world *World
 	cam   *Camera
 }
 
+// Draw displays the town boundary using the camera transform so its position and size remain correct at different zoom levels.
 func (g *Game) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{R: 46, G: 7, B: 29, A: 0xFF})
 	x0, y0 := g.cam.WorldToScreen(0, 0)
+
 	vector.StrokeRect(screen, x0, y0,
 		float32(g.world.w)*g.cam.Zoom, float32(g.world.h)*g.cam.Zoom,
 		1, color.RGBA{R: 80, G: 80, B: 80, A: 255}, false)
@@ -74,10 +78,12 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	))
 }
 
+// Layout fixes the game’s logical screen dimensions so rendering uses the same coordinate system regardless of window sizing.
 func (g *Game) Layout(int, int) (int, int) {
 	return screenWidth, screenHeight
 }
 
+// Update handles input before advancing the world so pausing and single-step controls take effect immediately.
 func (g *Game) Update() error {
 	g.cam.Update(g.world.w, g.world.h)
 
@@ -98,19 +104,22 @@ func (g *Game) Update() error {
 		}
 		return nil
 	}
-
+	
 	g.world.Step()
 	return nil
 }
 
+// newGame builds the world and its camera together so both are initialised from the same configuration.
 func newGame(cfg Config) *Game {
 	world := New(cfg)
+
 	return &Game{
 		world: world,
 		cam:   NewCamera(world.w, world.h),
 	}
 }
 
+// stats gathers the final settings and population results into one string so the graphical run can report its outcome.
 func (g *Game) stats() string {
 	counts := g.world.Counts()
 	return fmt.Sprintf(

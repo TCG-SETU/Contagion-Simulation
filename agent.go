@@ -28,6 +28,7 @@ const (
 	Returning                   // heading home
 )
 
+
 type Agent struct {
 	id              int32
 	x, y            int
@@ -39,14 +40,11 @@ type Agent struct {
 	home      int // index into g.towns
 	dest      int
 	mode      TravelMode
-	stayTimer int
+	stayTimer int 
 }
 
-func (a *Agent) inTown(t Town) bool {
-	dx, dy := a.x-t.cx, a.y-t.cy
-	return dx*dx+dy*dy <= int(t.radius*t.radius)
-}
-
+// anchor selects the town used as the agent’s movement reference so travelling agents
+// head toward their destination while others remain tied to home.
 func (a *Agent) anchor(w *World) Town {
 	if a.mode == Outbound || a.mode == Visiting {
 		return w.towns[a.dest]
@@ -54,13 +52,20 @@ func (a *Agent) anchor(w *World) Town {
 	return w.towns[a.home]
 }
 
-func (a *Agent) updateTravel(w *World, rng *rand.Rand) {
+// inTown uses squared distance to avoid a square-root calculation when checking whether an agent has reached a town.
+func (a *Agent) inTown(t Town) bool {
+	dx, dy := a.x-t.cx, a.y-t.cy
+	return dx*dx+dy*dy <= int(t.radius*t.radius)
+}
+
+// updateTravel controls travel transitions so agents follow a consistent journey from home to a destination and back.
+func (a *Agent) updateTravel(w *World) {
 	switch a.mode {
+
 	case Local:
 		if rng.Float64() >= travelChance {
 			return
 		}
-		// symptomatic agents are less likely to travel
 		if a.isInfected() && rng.Float64() < infectedTravelBan {
 			return
 		}
@@ -86,6 +91,7 @@ func (a *Agent) updateTravel(w *World, rng *rand.Rand) {
 	}
 }
 
+// wander combines random movement with directional guidance so agents explore towns without losing their route between them.
 func (a *Agent) flowStep(w *World, town int, rng *rand.Rand) (int, int) {
 	field := w.towns[town].flowField
 	current := field[a.y*w.m.mw+a.x]
@@ -143,7 +149,10 @@ func (a *Agent) wander(w *World, rng *rand.Rand) (int, int) {
 	return dx, dy
 }
 
+// attemptInfection checks the eight surrounding gird positions for possible infectious.
+// It also updates the agent's infection timers and health states.
 func (a *Agent) attemptInfection(w *World, c *Counts, rng *rand.Rand) {
+	// checks all neighboring positions.
 	for dx := -1; dx <= 1; dx++ {
 		for dy := -1; dy <= 1; dy++ {
 			if dx != 0 || dy != 0 {
@@ -154,6 +163,7 @@ func (a *Agent) attemptInfection(w *World, c *Counts, rng *rand.Rand) {
 	a.handleInfectionTimer(w, c, rng)
 }
 
+// attemptInfection checks neighbouring cells because infection can only spread through nearby agents, then advances the current agent’s infection timeline.
 func (a *Agent) handleInfectionTimer(w *World, c *Counts, rng *rand.Rand) {
 	if a.state == StateInfectious {
 		a.contagiousTimer--
@@ -166,7 +176,7 @@ func (a *Agent) handleInfectionTimer(w *World, c *Counts, rng *rand.Rand) {
 		return
 	}
 
-	// Role death check
+	// Roll death check
 	chance := rng.Float64()
 	if chance < w.deathChance {
 		a.state = StateDead
@@ -188,6 +198,7 @@ func (a *Agent) handleInfectionTimer(w *World, c *Counts, rng *rand.Rand) {
 	}
 }
 
+// Draw skips agents outside the camera view to avoid spending time rendering objects the player cannot see.
 func (a *Agent) Draw(screen *ebiten.Image, camera *Camera) {
 	if !camera.Visible(float32(a.x), float32(a.y), 1) {
 		return
@@ -204,13 +215,14 @@ func (a *Agent) Draw(screen *ebiten.Image, camera *Camera) {
 	} else {
 		colour = colornames.Lightgreen
 	}
-
 	sx, sy := camera.WorldToScreen(float32(a.x), float32(a.y))
-	size := max(camera.Zoom, 0.5) // never smaller than 1 pixel
+	size := max(camera.Zoom, 0.5)
 	vector.StrokeRect(screen, sx, sy, size, size, size, colour, false)
 
 }
 
+// checkDirection rejects invalid or unsuitable grid cells before applying the infection probability, 
+// preventing infection from spreading through empty or non-healthy positions.
 func checkDirection(w *World, x int, y int, c *Counts, rng *rand.Rand) {
 	if x < 0 || x >= w.w || y < 0 || y >= w.h {
 		return
@@ -229,11 +241,13 @@ func checkDirection(w *World, x int, y int, c *Counts, rng *rand.Rand) {
 		target.state = StateInfectious
 		target.infectionTimer = w.infectionDuration
 		target.contagiousTimer = contagiousTimer
+
 		c.Infectious++
 		c.Healthy--
 	}
 }
 
+// isInfected provides one consistent check for the infected state so travel decisions and other behaviour use the same definition.
 func (a *Agent) isInfected() bool {
 	return a.state == StateInfected
 }

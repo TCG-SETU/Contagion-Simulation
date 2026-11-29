@@ -14,10 +14,12 @@ func BenchmarkSimulation(b *testing.B) {
 	}
 
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
-		world := New(config)
-		for !world.Done() {
-			world.Step()
+		w := New(config)
+
+		for !w.Done() {
+			w.Step()
 		}
 	}
 }
