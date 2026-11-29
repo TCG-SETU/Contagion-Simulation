@@ -10,10 +10,6 @@ const (
 	emptyCell int32 = -1
 )
 
-type Counts struct {
-	Healthy, Infected, Dead, Immune int
-}
-
 type Config struct {
 	Width, Height, Agents, InitialInfected int
 	InfectionChance, DeathChance           float64
@@ -24,11 +20,16 @@ type Config struct {
 	HideDead                               bool
 }
 
+const contagiousTimer = 100
+
 type stepIntent struct {
-	moveX, moveY      int
-	nextState         HealthState
-	nextTimer         int
-	nextTimesInfected int
+	agent                   Agent
+	moveX, moveY            int
+	nextState               HealthState
+	nextTimer               int
+	nextContagiousTimer     int
+	nextTimesInfected       int
+	exposureRoll, deathRoll float64
 }
 
 type tileWork struct {
@@ -41,12 +42,11 @@ type World struct {
 	stepper           Stepper
 	grid              []int32
 	agents            []Agent
-	danger            []uint16
+	m                 *Map
 	infectProb        [9]float64
-	counts            Counts
 	agentsCount       int
 	initialInfected   int
-	infectedCountNow  int
+	counts            Counts
 	h, w              int
 	infectionChance   float64
 	infectionDuration int
@@ -55,9 +55,13 @@ type World struct {
 	deathChance       float64
 	hideDead          bool
 	gameState         GameState
+	towns             [townCount]Town
 }
 
 func New(cfg Config) *World {
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		panic("world dimensions must be positive")
+	}
 	if cfg.Agents > cfg.Width*cfg.Height {
 		panic("agents count too large")
 	}
@@ -75,15 +79,46 @@ func New(cfg Config) *World {
 		stepper:           NewStepper(mode, cfg.Workers),
 		grid:              make([]int32, cfg.Width*cfg.Height),
 		agents:            make([]Agent, cfg.Agents),
-		w:                 cfg.Width,
-		h:                 cfg.Height,
 		agentsCount:       cfg.Agents,
 		initialInfected:   cfg.InitialInfected,
+		w:                 cfg.Width,
+		h:                 cfg.Height,
 		infectionChance:   cfg.InfectionChance,
 		infectionDuration: cfg.InfectionDuration,
 		stepDelay:         5,
 		deathChance:       cfg.DeathChance,
 		hideDead:          cfg.HideDead,
+		m: &Map{
+			Image:     "images/Springfield_Island.jpg",
+			ImageMask: "images/Springfield_Island_mask.jpg",
+		},
+	}
+	w.m.LoadMask()
+	w.m.Resize(w.w, w.h)
+
+	baseTowns := [townCount]Town{
+		{cx: 255 + 53, cy: 165 + 53, radius: 53},
+		{cx: 146 + 44, cy: 367 + 44, radius: 44},
+		{cx: 409 + 58, cy: 531 + 58, radius: 58},
+		{cx: 285 + 50, cy: 774 + 50, radius: 50},
+		{cx: 726 + 44, cy: 642 + 44, radius: 44},
+		{cx: 684 + 45, cy: 172 + 45, radius: 45},
+		{cx: 505 + 36, cy: 287 + 36, radius: 36},
+		{cx: 84 + 40, cy: 656 + 40, radius: 40},
+	}
+
+	scaleX := float32(w.w) / float32(1000*mapScale)
+	scaleY := float32(w.h) / float32(1000*mapScale)
+	radiusScale := min(scaleX, scaleY)
+	for i, town := range baseTowns {
+		w.towns[i] = Town{
+			cx:     int(float32(town.cx*mapScale) * scaleX),
+			cy:     int(float32(town.cy*mapScale) * scaleY),
+			radius: town.radius * float32(mapScale) * radiusScale,
+		}
+		w.towns[i].cx = clamp(w.towns[i].cx, 0, w.w-1)
+		w.towns[i].cy = clamp(w.towns[i].cy, 0, w.h-1)
+		w.towns[i].flowField = w.m.BuildFlowField(w.towns[i].cx, w.towns[i].cy)
 	}
 
 	for i := range w.grid {
@@ -96,38 +131,51 @@ func New(cfg Config) *World {
 
 	remInfected := cfg.InitialInfected
 	for i := range cfg.Agents {
-		randX := w.rng.IntN(cfg.Width)
-		randY := w.rng.IntN(cfg.Height)
-		for w.grid[randY*cfg.Width+randX] != emptyCell {
-			randX = w.rng.IntN(cfg.Width)
-			randY = w.rng.IntN(cfg.Height)
-		}
-
+		townIdx := i % townCount
+		x, y := w.spawnPos(w.towns[townIdx])
 		newAgent := Agent{
 			id:    int32(i),
-			x:     randX,
-			y:     randY,
+			x:     x,
+			y:     y,
 			state: StateHealthy,
+			home:  townIdx,
+			dest:  townIdx,
 		}
 
-		if remInfected != 0 {
+		if remInfected != 0 && townIdx == 0 {
 			newAgent.state = StateInfected
 			newAgent.infectionTimer = cfg.InfectionDuration
+			newAgent.contagiousTimer = contagiousTimer
 			newAgent.timesInfected = 1
-			w.infectedCountNow++
 			remInfected--
 		}
 
-		w.grid[randY*cfg.Width+randX] = int32(i)
+		w.grid[y*w.w+x] = int32(i)
 		w.agents[i] = newAgent
 	}
 
-	w.counts = Counts{
-		Healthy:  cfg.Agents - cfg.InitialInfected,
-		Infected: cfg.InitialInfected,
-	}
+	w.recountCounts()
 
 	return w
+}
+
+func (w *World) spawnPos(t Town) (int, int) {
+	sigma := float64(t.radius) / 2
+	for range 64 {
+		x := t.cx + int(w.rng.NormFloat64()*sigma)
+		y := t.cy + int(w.rng.NormFloat64()*sigma)
+		if x >= 0 && x < w.w && y >= 0 && y < w.h && w.grid[y*w.w+x] == emptyCell && w.m.IsSafe(x, y) {
+			return x, y
+		}
+	}
+	start := w.rng.IntN(len(w.grid))
+	for offset := range len(w.grid) {
+		cell := (start + offset) % len(w.grid)
+		if w.grid[cell] == emptyCell && w.m.IsSafe(cell%w.w, cell/w.w) {
+			return cell % w.w, cell / w.w
+		}
+	}
+	panic("not enough safe cells to place agents")
 }
 
 func (w *World) Step() {
@@ -139,10 +187,70 @@ func (w *World) Counts() Counts {
 	return w.counts
 }
 
+func (w *World) recountCounts() {
+	var counts Counts
+	for i := range w.agents {
+		agent := &w.agents[i]
+		switch agent.state {
+		case StateHealthy:
+			counts.Healthy++
+		case StateInfectious:
+			counts.Infectious++
+		case StateInfected:
+			counts.Infected++
+		case StateDead:
+			counts.Dead++
+		case StateImmune:
+			counts.Immune++
+		default:
+			panic("unhandled default case")
+		}
+	}
+	w.counts = counts
+}
+
 func (w *World) Agents() []Agent {
 	return w.agents
 }
 
 func (w *World) Done() bool {
-	return w.infectedCountNow == 0 || w.infectedCountNow == w.agentsCount
+	return w.counts.Infected+w.counts.Infectious == 0 ||
+		w.counts.Infected+w.counts.Dead == w.agentsCount
+}
+
+// Helpers
+func clamp(a, min, max int) int {
+	if a < min {
+		a = min
+	}
+	if a > max {
+		a = max
+	}
+	return a
+}
+
+func clampBorders(x, y, w, h int) (int, int) {
+	x = clamp(x, 0, w-1)
+	y = clamp(y, 0, h-1)
+	return x, y
+}
+
+// clamps x and y to safe locations on the map
+func clampToMap(m *Map, oldX, oldY, newX, newY int) (int, int) {
+	if !m.IsSafe(oldX, oldY) {
+		panic("old x and y must be safe")
+	}
+
+	x := oldX
+	y := oldY
+	if m.IsSafe(newX, oldY) {
+		x = newX
+	}
+	if m.IsSafe(oldX, newY) {
+		y = newY
+	}
+	if m.IsSafe(x, y) {
+		return x, y
+	}
+	return oldX, oldY
 }
