@@ -5,12 +5,12 @@ import "github.com/hajimehoshi/ebiten/v2"
 const (
 	minZoom = 0.25
 	maxZoom = 10.0
-	keyPan = 8.0
+	keyPan  = 8.0
 )
 
 type Camera struct {
-	X, Y float32 
-	Zoom float32 
+	X, Y float32 // world coordinate shown at the top-left of the screen
+	Zoom float32 // screen pixels per world cell
 }
 
 

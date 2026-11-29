@@ -1,22 +1,52 @@
 package main
 
+import (
+	"math"
+	"math/rand/v2"
+)
+
+const (
+	tileSize        = 32
+	emptyCell int32 = -1
+)
+
 type Config struct {
 	Width, Height, Agents, InitialInfected int
 	InfectionChance, DeathChance           float64
 	InfectionDuration                      int
 	Seed                                   int64
+	Mode                                   string
+	Workers                                int
 	HideDead                               bool
 }
 
 const contagiousTimer = 100
 
+type stepIntent struct {
+	agent                   Agent
+	moveX, moveY            int
+	nextState               HealthState
+	nextTimer               int
+	nextContagiousTimer     int
+	nextTimesInfected       int
+	exposureRoll, deathRoll float64
+}
+
+type tileWork struct {
+	agents []int32
+	seed   uint64
+}
+
 type World struct {
-	grid              [][]*Agent
-	agents            []*Agent
+	rng               *rand.Rand
+	stepper           Stepper
+	grid              []int32
+	agents            []Agent
 	m                 *Map
+	infectProb        [9]float64
 	agentsCount       int
 	initialInfected   int
-	agentStatsCount   Counts
+	counts            Counts
 	h, w              int
 	infectionChance   float64
 	infectionDuration int
@@ -30,7 +60,9 @@ type World struct {
 
 // New validates the requested population and builds all world data in one place so the simulation starts with consistent dimensions, agents, towns, and counts.
 func New(cfg Config) *World {
-	
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		panic("world dimensions must be positive")
+	}
 	if cfg.Agents > cfg.Width*cfg.Height {
 		panic("agents count too large")
 	}
@@ -39,152 +71,157 @@ func New(cfg Config) *World {
 		panic("initial infected count too large")
 	}
 
-	w := &World{}
-	w.w = cfg.Width
-	w.h = cfg.Height
-
-	grid := make([][]*Agent, cfg.Width)
-	for i := range cfg.Width {
-		grid[i] = make([]*Agent, cfg.Height)
+	mode := cfg.Mode
+	if mode == "" {
+		mode = "serial"
 	}
-	w.grid = grid
 
-	agents := make([]*Agent, cfg.Agents)
-
-	w.m = &Map{
-		Image:     "images/Springfield_Island.jpg",
-		ImageMask: "images/Springfield_Island_mask.jpg",
+	w := &World{
+		rng:               rand.New(rand.NewPCG(uint64(cfg.Seed), 0)),
+		stepper:           NewStepper(mode, cfg.Workers),
+		grid:              make([]int32, cfg.Width*cfg.Height),
+		agents:            make([]Agent, cfg.Agents),
+		agentsCount:       cfg.Agents,
+		initialInfected:   cfg.InitialInfected,
+		w:                 cfg.Width,
+		h:                 cfg.Height,
+		infectionChance:   cfg.InfectionChance,
+		infectionDuration: cfg.InfectionDuration,
+		stepDelay:         5,
+		deathChance:       cfg.DeathChance,
+		hideDead:          cfg.HideDead,
+		m: &Map{
+			Image:     "images/Springfield_Island.jpg",
+			ImageMask: "images/Springfield_Island_mask.jpg",
+		},
 	}
 	w.m.LoadMask()
+	w.m.Resize(w.w, w.h)
 
-	w.towns = [townCount]Town{
+	baseTowns := [townCount]Town{
+		{cx: 255 + 53, cy: 165 + 53, radius: 53},
 		{cx: 146 + 44, cy: 367 + 44, radius: 44},
 		{cx: 409 + 58, cy: 531 + 58, radius: 58},
 		{cx: 285 + 50, cy: 774 + 50, radius: 50},
 		{cx: 726 + 44, cy: 642 + 44, radius: 44},
 		{cx: 684 + 45, cy: 172 + 45, radius: 45},
+		{cx: 505 + 36, cy: 287 + 36, radius: 36},
+		{cx: 84 + 40, cy: 656 + 40, radius: 40},
 	}
 
-	// Build each town's Flow field
-	for i, t := range w.towns {
-		w.towns[i].flowField = w.m.BuildFlowField(t.cx, t.cy)
+	scaleX := float32(w.w) / float32(1000*mapScale)
+	scaleY := float32(w.h) / float32(1000*mapScale)
+	radiusScale := min(scaleX, scaleY)
+	for i, town := range baseTowns {
+		w.towns[i] = Town{
+			cx:     int(float32(town.cx*mapScale) * scaleX),
+			cy:     int(float32(town.cy*mapScale) * scaleY),
+			radius: town.radius * float32(mapScale) * radiusScale,
+		}
+		w.towns[i].cx = clamp(w.towns[i].cx, 0, w.w-1)
+		w.towns[i].cy = clamp(w.towns[i].cy, 0, w.h-1)
+		w.towns[i].flowField = w.m.BuildFlowField(w.towns[i].cx, w.towns[i].cy)
 	}
 
-	w.initialInfected = cfg.InitialInfected
-	w.hideDead = cfg.HideDead
-	w.agentStatsCount = Counts{}
+	for i := range w.grid {
+		w.grid[i] = emptyCell
+	}
 
+	for n := range 9 {
+		w.infectProb[n] = 1 - math.Pow(1-cfg.InfectionChance, float64(n))
+	}
+
+	remInfected := cfg.InitialInfected
 	for i := range cfg.Agents {
 		townIdx := i % townCount
 		x, y := w.spawnPos(w.towns[townIdx])
+		newAgent := Agent{
+			id:    int32(i),
+			x:     x,
+			y:     y,
+			state: StateHealthy,
+			home:  townIdx,
+			dest:  townIdx,
+		}
 
-		newAgent := Agent{x, y, StateHealthy, 0,
-			0, 0, townIdx, -1, Local, -1}
-
-		if cfg.InitialInfected != 0 && townIdx == 0 {
+		if remInfected != 0 && townIdx == 0 {
 			newAgent.state = StateInfected
 			newAgent.infectionTimer = cfg.InfectionDuration
 			newAgent.contagiousTimer = contagiousTimer
 			newAgent.timesInfected = 1
-			w.agentStatsCount.Infected++
-			cfg.InitialInfected--
+			remInfected--
 		}
 
-		w.grid[x][y] = &newAgent
-		agents[i] = &newAgent
+		w.grid[y*w.w+x] = int32(i)
+		w.agents[i] = newAgent
 	}
 
-	w.agentStatsCount.Healthy = cfg.Agents - w.agentStatsCount.Infected
-	w.agents = agents
-	w.infectionChance = cfg.InfectionChance
-	w.agentsCount = cfg.Agents
-	w.infectionDuration = cfg.InfectionDuration
-	w.stepDelay = 5
-	w.deathChance = cfg.DeathChance
+	w.recountCounts()
+
 	return w
 }
 
 // spawnPos samples around a town centre and accepts only safe, unoccupied cells so agents begin inside their assigned town without overlapping.
 func (w *World) spawnPos(t Town) (int, int) {
 	sigma := float64(t.radius) / 2
-	for {
-		x := t.cx + int(rng.NormFloat64()*sigma)
-		y := t.cy + int(rng.NormFloat64()*sigma)
-		if x >= 0 && x < w.w && y >= 0 && y < w.h && w.grid[x][y] == nil && w.m.IsSafe(x, y) {
+	for range 64 {
+		x := t.cx + int(w.rng.NormFloat64()*sigma)
+		y := t.cy + int(w.rng.NormFloat64()*sigma)
+		if x >= 0 && x < w.w && y >= 0 && y < w.h && w.grid[y*w.w+x] == emptyCell && w.m.IsSafe(x, y) {
 			return x, y
 		}
 	}
-}
-
-// Step randomises update order to reduce ordering bias, then moves and updates each living agent before applying population-count changes once per iteration.
-func (w *World) Step() {
-	rng.Shuffle(len(w.agents), func(i, j int) { w.agents[i], w.agents[j] = w.agents[j], w.agents[i] })
-	countsDelta := Counts{}
-	for _, agent := range w.agents {
-		if agent == nil || agent.state == StateDead {
-			continue
-		}
-
-		agent.updateTravel(w)
-		xStep, yStep := agent.wander(w)
-
-		oldX, oldY := agent.x, agent.y
-		newX := agent.x + xStep
-		newY := agent.y + yStep
-
-		newX, newY = clampBorders(newX, newY, w.w, w.h)
-		newX, newY = clampToMap(w.m, oldX, oldY, newX, newY)
-
-		if w.grid[newX][newY] == nil {
-			agent.x = newX
-			agent.y = newY
-			w.grid[newX][newY] = agent
-			w.grid[oldX][oldY] = nil
-		}
-
-		if agent.isInfected() || agent.state == StateInfectious {
-			agent.attemptInfection(w, &countsDelta)
+	start := w.rng.IntN(len(w.grid))
+	for offset := range len(w.grid) {
+		cell := (start + offset) % len(w.grid)
+		if w.grid[cell] == emptyCell && w.m.IsSafe(cell%w.w, cell/w.w) {
+			return cell % w.w, cell / w.w
 		}
 	}
-	w.agentStatsCount.Update(countsDelta)
-	w.iteration++
-
+	panic("not enough safe cells to place agents")
 }
 
-// Counts recalculates the population distribution from the agents so the returned statistics reflect their actual states.
-func (w *World) Counts() Counts {
-	var c Counts
+func (w *World) Step() {
+	w.stepper.Step(w)
+	w.iteration++
+}
 
-	// counts agents based on their health state.
-	for _, agent := range w.agents {
+// Counts returns the population distribution computed after the latest simulation step.
+func (w *World) Counts() Counts {
+	return w.counts
+}
+
+func (w *World) recountCounts() {
+	var counts Counts
+	for i := range w.agents {
+		agent := &w.agents[i]
 		switch agent.state {
 		case StateHealthy:
-			c.Healthy++
+			counts.Healthy++
 		case StateInfectious:
-			c.Infectious++
+			counts.Infectious++
 		case StateInfected:
-			c.Infected++
+			counts.Infected++
 		case StateDead:
-			c.Dead++
+			counts.Dead++
 		case StateImmune:
-			c.Immune++
+			counts.Immune++
 		default:
 			panic("unhandled default case")
 		}
 	}
-
-	return c
+	w.counts = counts
 }
 
-// Agents exposes the world’s agent slice so rendering and other callers can iterate over the population.
-func (w *World) Agents() []*Agent {
+// Agents exposes the world's agent slice so rendering and other callers can iterate over the population.
+func (w *World) Agents() []Agent {
 	return w.agents
 }
 
 // Done checks the simulation’s terminal conditions so execution can stop once infection has ended or the population has reached the defined outcome.
 func (w *World) Done() bool {
-	return w.agentStatsCount.Infected+w.agentStatsCount.Infectious == 0 ||
-		w.agentStatsCount.Infected+w.agentStatsCount.Dead == w.agentsCount
+	return w.counts.Infected+w.counts.Infectious == 0 ||
+		w.counts.Infected+w.counts.Dead == w.agentsCount
 }
 
 // Helpers
@@ -224,15 +261,4 @@ func clampToMap(m *Map, oldX, oldY, newX, newY int) (int, int) {
 		return x, y
 	}
 	return oldX, oldY
-}
-
-// locationToDirection converts a coordinate comparison into a one-cell direction so movement code can steer without duplicating directional logic.
-func locationToDirection(a, b, positive, negative int) int {
-	val := 0
-	if a > b {
-		val = positive
-	} else if a < b {
-		val = negative
-	}
-	return val
 }

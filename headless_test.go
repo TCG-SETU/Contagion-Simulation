@@ -2,16 +2,20 @@ package main
 
 import "testing"
 
+type noOpStepper struct{}
+
+func (noOpStepper) Step(*World) {}
+
 func TestRunHeadlessStopsAtMaxSteps(t *testing.T) {
-	w := &World{
-		agentsCount:     10,
-		agentStatsCount: Counts{Healthy: 7, Infected: 3},
-		agents:          []*Agent{{state: StateDead}},
+	world := &World{
+		agentsCount: 10,
+		counts:      Counts{Healthy: 7, Infected: 3},
+		stepper:     noOpStepper{},
 	}
 
-	runHeadless(w, 5)
+	runHeadless(world, 5)
 
-	if w.iteration != 5 {
-		t.Errorf("iteration = %d, want 5", w.iteration)
+	if world.iteration != 5 {
+		t.Errorf("iteration = %d, want 5", world.iteration)
 	}
 }

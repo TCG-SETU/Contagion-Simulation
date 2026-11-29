@@ -1,14 +1,12 @@
 package main
 
 import (
-	"math/rand"
-	"os"
+	"math/rand/v2"
 	"testing"
 )
 
-func TestMain(m *testing.M) {
-	rng = rand.New(rand.NewSource(1))
-	os.Exit(m.Run())
+func testAgentRNG() *rand.Rand {
+	return rand.New(rand.NewPCG(1, 0))
 }
 
 func TestIsInfected(t *testing.T) {
@@ -23,8 +21,7 @@ func TestIsInfected(t *testing.T) {
 		{StateDead, false},
 	}
 	for _, tc := range tests {
-		a := Agent{state: tc.state}
-		if got := a.isInfected(); got != tc.want {
+		if got := (&Agent{state: tc.state}).isInfected(); got != tc.want {
 			t.Errorf("state %d: isInfected = %v, want %v", tc.state, got, tc.want)
 		}
 	}
@@ -38,13 +35,13 @@ func TestInTown(t *testing.T) {
 		want bool
 	}{
 		{"centre", 10, 10, true},
-		{"on the edge", 15, 10, true},          // 25 <= 25
-		{"diagonal on the edge", 13, 14, true}, // 9 + 16 = 25 <= 25
-		{"just outside", 16, 10, false},        // 36 > 25
+		{"on the edge", 15, 10, true},
+		{"diagonal on the edge", 13, 14, true},
+		{"just outside", 16, 10, false},
 	}
 	for _, tc := range tests {
-		a := Agent{x: tc.x, y: tc.y}
-		if got := a.inTown(town); got != tc.want {
+		agent := Agent{x: tc.x, y: tc.y}
+		if got := agent.inTown(town); got != tc.want {
 			t.Errorf("%s: inTown = %v, want %v", tc.name, got, tc.want)
 		}
 	}
@@ -66,8 +63,8 @@ func TestAnchor(t *testing.T) {
 		{"visiting uses destination", Visiting, 2},
 	}
 	for _, tc := range tests {
-		a := Agent{home: 0, dest: 1, mode: tc.mode}
-		if got := a.anchor(w); got.cx != tc.wantCx {
+		agent := Agent{home: 0, dest: 1, mode: tc.mode}
+		if got := agent.anchor(w); got.cx != tc.wantCx {
 			t.Errorf("%s: got town cx %d, want %d", tc.name, got.cx, tc.wantCx)
 		}
 	}
@@ -76,25 +73,26 @@ func TestAnchor(t *testing.T) {
 func TestUpdateTravelOutboundArrives(t *testing.T) {
 	w := &World{}
 	w.towns[1] = Town{cx: 10, cy: 10, radius: 5}
-	a := Agent{x: 10, y: 10, mode: Outbound, dest: 1}
+	agent := Agent{x: 10, y: 10, mode: Outbound, dest: 1}
 
-	a.updateTravel(w)
+	agent.updateTravel(w, testAgentRNG())
 
-	if a.mode != Visiting {
-		t.Errorf("mode = %d, want Visiting", a.mode)
+	if agent.mode != Visiting {
+		t.Errorf("mode = %d, want Visiting", agent.mode)
 	}
-	if a.stayTimer < 50 || a.stayTimer > 149 {
-		t.Errorf("stayTimer = %d, want between 50 and 149", a.stayTimer)
+	if agent.stayTimer < 50 || agent.stayTimer > 149 {
+		t.Errorf("stayTimer = %d, want between 50 and 149", agent.stayTimer)
 	}
 }
 
 func TestWanderInsideTownIsOneStep(t *testing.T) {
 	w := &World{}
 	w.towns[0] = Town{cx: 10, cy: 10, radius: 5}
-	a := Agent{x: 10, y: 10, mode: Local, home: 0}
+	agent := Agent{x: 10, y: 10, mode: Local, home: 0}
+	rng := testAgentRNG()
 
-	for i := 0; i < 100; i++ {
-		dx, dy := a.wander(w)
+	for range 100 {
+		dx, dy := agent.wander(w, rng)
 		if dx < -1 || dx > 1 || dy < -1 || dy > 1 {
 			t.Errorf("step (%d, %d) is more than 1 square", dx, dy)
 		}
@@ -109,10 +107,9 @@ func TestFlowStepMovesTowardsTarget(t *testing.T) {
 		false, true, true, true, false,
 		false, false, false, false, false,
 	}}
-	w := &World{w: 5, h: 5, m: m}
-	w.grid = make([][]*Agent, 5)
+	w := &World{w: 5, h: 5, m: m, grid: make([]int32, 25)}
 	for i := range w.grid {
-		w.grid[i] = make([]*Agent, 5)
+		w.grid[i] = emptyCell
 	}
 	w.towns[0].flowField = []int32{
 		-1, -1, -1, -1, -1,
@@ -121,9 +118,9 @@ func TestFlowStepMovesTowardsTarget(t *testing.T) {
 		-1, 1, 1, 1, -1,
 		-1, -1, -1, -1, -1,
 	}
-	a := Agent{x: 1, y: 1}
+	agent := Agent{x: 1, y: 1}
 
-	dx, dy := a.flowStep(w, 0)
+	dx, dy := agent.flowStep(w, 0, testAgentRNG())
 
 	if dx != 1 || dy != 1 {
 		t.Errorf("got (%d, %d), want (1, 1)", dx, dy)
@@ -131,100 +128,79 @@ func TestFlowStepMovesTowardsTarget(t *testing.T) {
 }
 
 func TestHandleInfectionTimerBecomesInfected(t *testing.T) {
-	a := Agent{state: StateInfectious, contagiousTimer: 1}
-	w := &World{}
-	c := &Counts{Infectious: 1}
+	agent := Agent{state: StateInfectious, contagiousTimer: 1}
+	world := &World{}
+	counts := &Counts{Infectious: 1}
 
-	a.handleInfectionTimer(w, c)
+	agent.handleInfectionTimer(world, counts, testAgentRNG())
 
-	if a.state != StateInfected {
-		t.Errorf("state = %d, want StateInfected", a.state)
+	if agent.state != StateInfected {
+		t.Errorf("state = %d, want StateInfected", agent.state)
 	}
-	if c.Infected != 1 || c.Infectious != 0 {
-		t.Errorf("counts wrong, got %+v", *c)
+	if counts.Infected != 1 || counts.Infectious != 0 {
+		t.Errorf("counts wrong, got %+v", *counts)
 	}
 }
 
 func TestCheckDirectionInfectsHealthy(t *testing.T) {
-	w := &World{w: 3, h: 3, infectionChance: 1, infectionDuration: 50}
-	w.grid = [][]*Agent{{nil, nil, nil}, {nil, nil, nil}, {nil, nil, nil}}
-	target := &Agent{state: StateHealthy}
-	w.grid[1][1] = target
-	c := &Counts{Healthy: 1}
+	world := &World{
+		w:                 3,
+		h:                 3,
+		grid:              make([]int32, 9),
+		agents:            []Agent{{state: StateHealthy}},
+		infectionChance:   1,
+		infectionDuration: 50,
+	}
+	for i := range world.grid {
+		world.grid[i] = emptyCell
+	}
+	world.grid[4] = 0
+	counts := &Counts{Healthy: 1}
 
-	checkDirection(w, 1, 1, c)
+	checkDirection(world, 1, 1, counts, testAgentRNG())
 
+	target := world.agents[0]
 	if target.state != StateInfectious {
 		t.Errorf("state = %d, want StateInfectious", target.state)
 	}
 	if target.infectionTimer != 50 || target.contagiousTimer != contagiousTimer {
 		t.Errorf("timers wrong: %d and %d", target.infectionTimer, target.contagiousTimer)
 	}
-	if c.Infectious != 1 || c.Healthy != 0 {
-		t.Errorf("counts wrong, got %+v", *c)
+	if counts.Infectious != 1 || counts.Healthy != 0 {
+		t.Errorf("counts wrong, got %+v", *counts)
 	}
 }
 
 func TestAttemptInfection(t *testing.T) {
-	w := &World{w: 5, h: 5, infectionChance: 1, infectionDuration: 50}
-	w.grid = make([][]*Agent, 5)
-	for i := range w.grid {
-		w.grid[i] = make([]*Agent, 5)
+	world := &World{
+		w:                 5,
+		h:                 5,
+		grid:              make([]int32, 25),
+		agents:            []Agent{{}, {state: StateHealthy}, {state: StateHealthy}, {state: StateHealthy}},
+		infectionChance:   1,
+		infectionDuration: 50,
 	}
-	a := &Agent{x: 2, y: 2, state: StateInfectious, contagiousTimer: 100}
-	near1 := &Agent{state: StateHealthy}
-	near2 := &Agent{state: StateHealthy}
-	far := &Agent{state: StateHealthy}
-	w.grid[1][1] = near1
-	w.grid[3][3] = near2
-	w.grid[4][4] = far
-	c := &Counts{}
-
-	a.attemptInfection(w, c)
-
-	if near1.state != StateInfectious || near2.state != StateInfectious {
-		t.Errorf("both neighbours should be infectious")
+	for i := range world.grid {
+		world.grid[i] = emptyCell
 	}
-	if far.state != StateHealthy {
-		t.Errorf("far agent should stay healthy")
-	}
-	if a.contagiousTimer != 99 {
-		t.Errorf("contagiousTimer = %d, want 99", a.contagiousTimer)
-	}
-	if c.Infectious != 2 || c.Healthy != -2 {
-		t.Errorf("counts wrong, got %+v", *c)
-	}
-}
+	agent := &Agent{x: 2, y: 2, state: StateInfectious, contagiousTimer: 100}
+	world.grid[1*5+1] = 1
+	world.grid[3*5+3] = 2
+	world.grid[4*5+4] = 3
+	counts := &Counts{}
 
-func TestEscapeMovesAway(t *testing.T) {
-	w := &World{w: 10, h: 10}
-	w.grid = make([][]*Agent, 10)
-	for i := range w.grid {
-		w.grid[i] = make([]*Agent, 10)
+	agent.attemptInfection(world, counts, testAgentRNG())
+
+	if world.agents[1].state != StateInfectious || world.agents[2].state != StateInfectious {
+		t.Error("both neighbours should be infectious")
 	}
-	w.grid[6][6] = &Agent{state: StateInfected}
-	a := Agent{x: 5, y: 5}
-
-	x, y, found := a.escape(w)
-
-	if x != 4 || y != 4 || !found {
-		t.Errorf("got (%d, %d, %v), want (4, 4, true)", x, y, found)
+	if world.agents[3].state != StateHealthy {
+		t.Error("far agent should stay healthy")
 	}
-}
-
-func TestFindPicksNearest(t *testing.T) {
-	w := &World{w: 7, h: 7}
-	w.grid = make([][]*Agent, 7)
-	for i := range w.grid {
-		w.grid[i] = make([]*Agent, 7)
+	if agent.contagiousTimer != 99 {
+		t.Errorf("contagiousTimer = %d, want 99", agent.contagiousTimer)
 	}
-	a := Agent{x: 3, y: 3}
-	w.grid[5][3] = &Agent{state: StateHealthy}
-	w.grid[4][3] = &Agent{state: StateHealthy}
-
-	tx, ty, found := a.find(w)
-
-	if !found || tx != 4 || ty != 3 {
-		t.Errorf("got (%d, %d, %v), want (4, 3, true)", tx, ty, found)
+	if counts.Infectious != 2 || counts.Healthy != -2 {
+		t.Errorf("counts wrong, got %+v", *counts)
 	}
 }

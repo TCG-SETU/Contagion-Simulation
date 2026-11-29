@@ -2,7 +2,7 @@ package main
 
 import (
 	"image/color"
-	"math"
+	"math/rand/v2"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -22,24 +22,24 @@ const (
 type TravelMode int
 
 const (
-	Local     TravelMode = iota 
-	Outbound                   
-	Visiting             
-	Returning               
+	Local     TravelMode = iota // wandering around home
+	Outbound                    // heading to another town
+	Visiting                    // wandering around the destination
+	Returning                   // heading home
 )
 
-
 type Agent struct {
+	id              int32
 	x, y            int
 	state           HealthState
 	timesInfected   int
 	contagiousTimer int
 	infectionTimer  int
 
-	home      int 
+	home      int // index into g.towns
 	dest      int
 	mode      TravelMode
-	stayTimer int 
+	stayTimer int
 }
 
 // anchor selects the town used as the agent’s movement reference so travelling agents
@@ -58,7 +58,7 @@ func (a *Agent) inTown(t Town) bool {
 }
 
 // updateTravel controls travel transitions so agents follow a consistent journey from home to a destination and back.
-func (a *Agent) updateTravel(w *World) {
+func (a *Agent) updateTravel(w *World, rng *rand.Rand) {
 	switch a.mode {
 
 	case Local:
@@ -68,15 +68,15 @@ func (a *Agent) updateTravel(w *World) {
 		if a.isInfected() && rng.Float64() < infectedTravelBan {
 			return
 		}
-		a.dest = rng.Intn(len(w.towns) - 1)
-		if a.dest >= a.home {
+		a.dest = rng.IntN(len(w.towns) - 1)
+		if a.dest >= a.home { // pick any town except home
 			a.dest++
 		}
 		a.mode = Outbound
 	case Outbound:
 		if a.inTown(w.towns[a.dest]) {
 			a.mode = Visiting
-			a.stayTimer = stayDuration/2 + rng.Intn(stayDuration)
+			a.stayTimer = stayDuration/2 + rng.IntN(stayDuration)
 		}
 	case Visiting:
 		a.stayTimer--
@@ -91,7 +91,7 @@ func (a *Agent) updateTravel(w *World) {
 }
 
 // wander combines random movement with directional guidance so agents explore towns without losing their route between them.
-func (a *Agent) flowStep(w *World, town int) (int, int) {
+func (a *Agent) flowStep(w *World, town int, rng *rand.Rand) (int, int) {
 	field := w.towns[town].flowField
 	current := field[a.y*w.m.mw+a.x]
 	// at the target or unreachable cell, skip
@@ -109,20 +109,19 @@ func (a *Agent) flowStep(w *World, town int) (int, int) {
 		nd := field[ny*w.m.mw+nx]
 
 		// invalid / occupied square
-		if nd < 0 || w.grid[nx][ny] != nil {
+		if nd < 0 || w.grid[ny*w.w+nx] != emptyCell {
 			continue
 		}
 		// compare with previous best dir
-		if nd < best || (nd == best && best < current && rng.Intn(2) == 0) {
+		if nd < best || (nd == best && best < current && rng.IntN(2) == 0) {
 			best, bestDX, bestDY = nd, d[0], d[1]
 		}
 	}
 	return bestDX, bestDY
 }
 
-func (a *Agent) wander(w *World) (int, int) {
-
-	dx, dy := rng.Intn(3)-1, rng.Intn(3)-1
+func (a *Agent) wander(w *World, rng *rand.Rand) (int, int) {
+	dx, dy := rng.IntN(3)-1, rng.IntN(3)-1
 
 	switch a.mode {
 	case Outbound, Returning:
@@ -131,18 +130,17 @@ func (a *Agent) wander(w *World) (int, int) {
 			if a.mode == Outbound {
 				target = a.dest
 			}
-			if fx, fy := a.flowStep(w, target); fx != 0 || fy != 0 {
+			if fx, fy := a.flowStep(w, target, rng); fx != 0 || fy != 0 {
 				return fx, fy
 			}
 		}
 	default: // Local, Visiting
-		townIdx := a.anchor(w)
-		if !a.inTown(townIdx) {
+		if !a.inTown(a.anchor(w)) {
 			town := a.home
 			if a.mode == Visiting {
 				town = a.dest
 			}
-			if fx, fy := a.flowStep(w, town); fx != 0 || fy != 0 {
+			if fx, fy := a.flowStep(w, town, rng); fx != 0 || fy != 0 {
 				return fx, fy
 			}
 		}
@@ -152,20 +150,20 @@ func (a *Agent) wander(w *World) (int, int) {
 
 // attemptInfection checks the eight surrounding gird positions for possible infectious.
 // It also updates the agent's infection timers and health states.
-func (a *Agent) attemptInfection(w *World, c *Counts) {
+func (a *Agent) attemptInfection(w *World, c *Counts, rng *rand.Rand) {
 	// checks all neighboring positions.
 	for dx := -1; dx <= 1; dx++ {
 		for dy := -1; dy <= 1; dy++ {
 			if dx != 0 || dy != 0 {
-				checkDirection(w, a.x+dx, a.y+dy, c)
+				checkDirection(w, a.x+dx, a.y+dy, c, rng)
 			}
 		}
 	}
-	a.handleInfectionTimer(w, c)
+	a.handleInfectionTimer(w, c, rng)
 }
 
 // attemptInfection checks neighbouring cells because infection can only spread through nearby agents, then advances the current agent’s infection timeline.
-func (a *Agent) handleInfectionTimer(w *World, c *Counts) {
+func (a *Agent) handleInfectionTimer(w *World, c *Counts, rng *rand.Rand) {
 	if a.state == StateInfectious {
 		a.contagiousTimer--
 		if a.contagiousTimer <= 0 {
@@ -177,6 +175,7 @@ func (a *Agent) handleInfectionTimer(w *World, c *Counts) {
 		return
 	}
 
+	// Roll death check
 	chance := rng.Float64()
 	if chance < w.deathChance {
 		a.state = StateDead
@@ -221,15 +220,19 @@ func (a *Agent) Draw(screen *ebiten.Image, camera *Camera) {
 
 }
 
-// checkDirection rejects invalid or unsuitable grid cells before applying the infection probability, 
+// checkDirection rejects invalid or unsuitable grid cells before applying the infection probability,
 // preventing infection from spreading through empty or non-healthy positions.
-func checkDirection(w *World, x int, y int, c *Counts) {
+func checkDirection(w *World, x int, y int, c *Counts, rng *rand.Rand) {
 	if x < 0 || x >= w.w || y < 0 || y >= w.h {
 		return
 	}
-	target := w.grid[x][y]
 
-	if target == nil || target.state != StateHealthy {
+	targetID := w.grid[y*w.w+x]
+	if targetID == emptyCell {
+		return
+	}
+	target := &w.agents[targetID]
+	if target.state != StateHealthy {
 		return
 	}
 	shouldInfect := rng.Float64() < w.infectionChance
@@ -246,82 +249,4 @@ func checkDirection(w *World, x int, y int, c *Counts) {
 // isInfected provides one consistent check for the infected state so travel decisions and other behaviour use the same definition.
 func (a *Agent) isInfected() bool {
 	return a.state == StateInfected
-}
-
-// escape moves an agent away from the nearest infected neighbour so the simulation can model avoidance behaviour.
-func (a *Agent) escape(w *World) (int, int, bool) {
-	closestInfectedDist := 999
-	infX, infY := -1, -1
-	foundInfected := false
-
-	scanRadius := 3
-	for dx := -scanRadius; dx <= scanRadius; dx++ {
-		for dy := -scanRadius; dy <= scanRadius; dy++ {
-			nx, ny := a.x+dx, a.y+dy
-
-			if nx >= 0 && nx < w.w && ny >= 0 && ny < w.h && (dx != 0 || dy != 0) {
-				target := w.grid[nx][ny]
-
-				if target != nil && target.state == StateInfected {
-					dist := dx*dx + dy*dy
-
-					if dist < closestInfectedDist {
-						closestInfectedDist = dist
-						infX, infY = nx, ny
-						foundInfected = true
-					}
-				}
-			}
-		}
-	}
-
-	if !foundInfected {
-		return a.x, a.y, false
-	}
-
-	bestMoveX, bestMoveY := a.x, a.y
-	maxDistFromInfected := -1
-
-	for moveDX := -1; moveDX <= 1; moveDX++ {
-		for moveDY := -1; moveDY <= 1; moveDY++ {
-			nx, ny := a.x+moveDX, a.y+moveDY
-
-			if nx >= 0 && nx < w.w && ny >= 0 && ny < w.h {
-
-				distToInfected := (nx-infX)*(nx-infX) + (ny-infY)*(ny-infY)
-
-				if distToInfected > maxDistFromInfected {
-					maxDistFromInfected = distToInfected
-					bestMoveX, bestMoveY = nx, ny
-				}
-			}
-		}
-	}
-
-	return bestMoveX, bestMoveY, true
-}
-
-// find locates the nearest healthy neighbour within a limited area so an agent can choose a nearby target without scanning the entire world.
-func (a *Agent) find(w *World) (int, int, bool) {
-
-	bestDist := math.MaxInt
-	tx, ty, found := 0, 0, false
-
-	for dx := -2; dx <= 2; dx++ {
-		for dy := -2; dy <= 2; dy++ {
-			nx, ny := a.x+dx, a.y+dy
-
-			if (dx == 0 && dy == 0) || nx < 0 || nx >= w.w || ny < 0 || ny >= w.h {
-				continue
-			}
-
-			if t := w.grid[nx][ny]; t != nil && t.state == StateHealthy {
-
-				if d := dx*dx + dy*dy; d < bestDist {
-					bestDist, tx, ty, found = d, nx, ny, true
-				}
-			}
-		}
-	}
-	return tx, ty, found
 }

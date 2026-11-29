@@ -60,9 +60,6 @@ func (m *Map) LoadMask() {
 	}(mapImageMaskFile)
 
 	m.imgMask, _, err = image.Decode(mapImageMaskFile)
-	bounds := m.imgMask.Bounds()
-	m.mw, m.mh = bounds.Dx(), bounds.Dy()
-
 	if err != nil {
 		panic(err)
 	}
@@ -80,7 +77,26 @@ func (m *Map) LoadMask() {
 	}
 }
 
-// IsSafe rejects out-of-range coordinates before indexing the mask, preventing invalid grid access.
+func (m *Map) Resize(width, height int) {
+	if width <= 0 || height <= 0 {
+		panic("map dimensions must be positive")
+	}
+	if width == m.mw && height == m.mh {
+		return
+	}
+
+	oldWidth, oldHeight, oldSafe := m.mw, m.mh, m.safe
+	m.safe = make([]bool, width*height)
+	for y := range height {
+		sourceY := y * oldHeight / height
+		for x := range width {
+			sourceX := x * oldWidth / width
+			m.safe[y*width+x] = oldSafe[sourceY*oldWidth+sourceX]
+		}
+	}
+	m.mw, m.mh = width, height
+}
+
 func (m *Map) IsSafe(x, y int) bool {
 
 	if x < 0 || x >= m.mw {
@@ -95,11 +111,12 @@ func (m *Map) IsSafe(x, y int) bool {
 
 // Used to prevent invalid paths when building the Flow Fields
 func (m *Map) canStep(x, y, dx, dy int) bool {
-	if !m.IsSafe(x+dx, y+dy) {
+	nx, ny := x+dx, y+dy
+	if nx < 0 || nx >= m.mw || ny < 0 || ny >= m.mh || !m.IsSafe(nx, ny) {
 		return false
 	}
 	if dx != 0 && dy != 0 { // no corner cutting
-		return m.IsSafe(x+dx, y) && m.IsSafe(x, y+dy)
+		return m.IsSafe(nx, y) && m.IsSafe(x, ny)
 	}
 	return true
 }
