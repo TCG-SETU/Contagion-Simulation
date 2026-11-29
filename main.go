@@ -11,11 +11,15 @@ import (
 
 var rng *rand.Rand
 
+// main centralises configuration and startup so command-line options can select either graphical or headless execution.
 func main() {
+
+	// Defines the command line flags.
 	headless := flag.Bool("headless", false, "run without a window")
 	maxSteps := flag.Int("max-steps", 10000, "step limit in headless mode")
 	seed := flag.Int64("seed", 42, "RNG seed")
 	hideDead := flag.Bool("hide-dead", false, "hide dead window")
+
 	flag.Parse()
 
 	cfg := Config{
@@ -29,6 +33,7 @@ func main() {
 		Seed:              *seed,
 		HideDead:          *hideDead,
 	}
+
 	rng = rand.New(rand.NewSource(cfg.Seed))
 
 	if *headless {

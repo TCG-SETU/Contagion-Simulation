@@ -28,11 +28,13 @@ type World struct {
 	towns             [townCount]Town
 }
 
+// New validates the requested population and builds all world data in one place so the simulation starts with consistent dimensions, agents, towns, and counts.
 func New(cfg Config) *World {
-
+	
 	if cfg.Agents > cfg.Width*cfg.Height {
 		panic("agents count too large")
 	}
+
 	if cfg.InitialInfected > cfg.Agents {
 		panic("initial infected count too large")
 	}
@@ -46,7 +48,9 @@ func New(cfg Config) *World {
 		grid[i] = make([]*Agent, cfg.Height)
 	}
 	w.grid = grid
+
 	agents := make([]*Agent, cfg.Agents)
+
 	w.m = &Map{
 		Image:     "images/Springfield_Island.jpg",
 		ImageMask: "images/Springfield_Island_mask.jpg",
@@ -72,9 +76,11 @@ func New(cfg Config) *World {
 	w.initialInfected = cfg.InitialInfected
 	w.hideDead = cfg.HideDead
 	w.agentStatsCount = Counts{}
+
 	for i := range cfg.Agents {
 		townIdx := i % townCount
 		x, y := w.spawnPos(w.towns[townIdx])
+
 		newAgent := Agent{x, y, StateHealthy, 0,
 			0, 0, townIdx, -1, Local, -1}
 
@@ -90,6 +96,7 @@ func New(cfg Config) *World {
 		w.grid[x][y] = &newAgent
 		agents[i] = &newAgent
 	}
+
 	w.agentStatsCount.Healthy = cfg.Agents - w.agentStatsCount.Infected
 	w.agents = agents
 	w.infectionChance = cfg.InfectionChance
@@ -100,6 +107,7 @@ func New(cfg Config) *World {
 	return w
 }
 
+// spawnPos samples around a town centre and accepts only safe, unoccupied cells so agents begin inside their assigned town without overlapping.
 func (w *World) spawnPos(t Town) (int, int) {
 	sigma := float64(t.radius) / 2
 	for {
@@ -111,6 +119,7 @@ func (w *World) spawnPos(t Town) (int, int) {
 	}
 }
 
+// Step randomises update order to reduce ordering bias, then moves and updates each living agent before applying population-count changes once per iteration.
 func (w *World) Step() {
 	rng.Shuffle(len(w.agents), func(i, j int) { w.agents[i], w.agents[j] = w.agents[j], w.agents[i] })
 	countsDelta := Counts{}
@@ -126,11 +135,9 @@ func (w *World) Step() {
 		newX := agent.x + xStep
 		newY := agent.y + yStep
 
-		// Keep agent inside bounds
 		newX, newY = clampBorders(newX, newY, w.w, w.h)
 		newX, newY = clampToMap(w.m, oldX, oldY, newX, newY)
 
-		// Only move agent
 		if w.grid[newX][newY] == nil {
 			agent.x = newX
 			agent.y = newY
@@ -147,9 +154,11 @@ func (w *World) Step() {
 
 }
 
+// Counts recalculates the population distribution from the agents so the returned statistics reflect their actual states.
 func (w *World) Counts() Counts {
 	var c Counts
 
+	// counts agents based on their health state.
 	for _, agent := range w.agents {
 		switch agent.state {
 		case StateHealthy:
@@ -170,16 +179,19 @@ func (w *World) Counts() Counts {
 	return c
 }
 
+// Agents exposes the world’s agent slice so rendering and other callers can iterate over the population.
 func (w *World) Agents() []*Agent {
 	return w.agents
 }
 
+// Done checks the simulation’s terminal conditions so execution can stop once infection has ended or the population has reached the defined outcome.
 func (w *World) Done() bool {
 	return w.agentStatsCount.Infected+w.agentStatsCount.Infectious == 0 ||
 		w.agentStatsCount.Infected+w.agentStatsCount.Dead == w.agentsCount
 }
 
 // Helpers
+// clamp bounds a value so callers can safely constrain coordinates.
 func clamp(a, min, max int) int {
 	if a < min {
 		a = min
@@ -190,13 +202,14 @@ func clamp(a, min, max int) int {
 	return a
 }
 
+// clampBorders keeps movement inside the grid so agents cannot be placed beyond the world’s edges.
 func clampBorders(x, y, w, h int) (int, int) {
 	x = clamp(x, 0, w-1)
 	y = clamp(y, 0, h-1)
 	return x, y
 }
 
-// clamps x and y to safe locations on the map
+// clampToMap tests movement along each axis separately so an agent can move around an obstacle instead of becoming stuck whenever a diagonal step is blocked.
 func clampToMap(m *Map, oldX, oldY, newX, newY int) (int, int) {
 	if !m.IsSafe(oldX, oldY) {
 		panic("old x and y must be safe")
@@ -214,4 +227,15 @@ func clampToMap(m *Map, oldX, oldY, newX, newY int) (int, int) {
 		return x, y
 	}
 	return oldX, oldY
+}
+
+// locationToDirection converts a coordinate comparison into a one-cell direction so movement code can steer without duplicating directional logic.
+func locationToDirection(a, b, positive, negative int) int {
+	val := 0
+	if a > b {
+		val = positive
+	} else if a < b {
+		val = negative
+	}
+	return val
 }

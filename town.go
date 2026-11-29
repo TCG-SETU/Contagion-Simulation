@@ -23,6 +23,7 @@ type Town struct {
 	flowField []int32
 }
 
+// Draw displays the town boundary using the camera transform so its position and size remain correct at different zoom levels.
 func (t *Town) Draw(screen *ebiten.Image, camera *Camera) {
 	x, y := camera.WorldToScreen(float32(t.cx), float32(t.cy))
 	vector.FillCircle(screen, x, y, t.radius*camera.Zoom, townColor, false)
