@@ -73,7 +73,7 @@ func New(cfg Config) *World {
 
 	mode := cfg.Mode
 	if mode == "" {
-		mode = "parallel"
+		mode = "serial"
 	}
 
 	w := &World{
@@ -186,7 +186,7 @@ func (w *World) Step() {
 	w.iteration++
 }
 
-// Counts recalculates the population distribution from the agents so the returned statistics reflect their actual states.
+// Counts returns the population distribution computed after the latest simulation step.
 func (w *World) Counts() Counts {
 	return w.counts
 }
@@ -213,8 +213,8 @@ func (w *World) recountCounts() {
 	w.counts = counts
 }
 
-// Agents exposes the world’s agent slice so rendering and other callers can iterate over the population.
-func (w *World) Agents() []*Agent {
+// Agents exposes the world's agent slice so rendering and other callers can iterate over the population.
+func (w *World) Agents() []Agent {
 	return w.agents
 }
 
@@ -261,15 +261,4 @@ func clampToMap(m *Map, oldX, oldY, newX, newY int) (int, int) {
 		return x, y
 	}
 	return oldX, oldY
-}
-
-// locationToDirection converts a coordinate comparison into a one-cell direction so movement code can steer without duplicating directional logic.
-func locationToDirection(a, b, positive, negative int) int {
-	val := 0
-	if a > b {
-		val = positive
-	} else if a < b {
-		val = negative
-	}
-	return val
 }

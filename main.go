@@ -38,8 +38,6 @@ func main() {
 		HideDead:          *hideDead,
 	}
 
-	rng = rand.New(rand.NewSource(cfg.Seed))
-
 	if *headless {
 		runHeadless(New(cfg), *maxSteps)
 		return

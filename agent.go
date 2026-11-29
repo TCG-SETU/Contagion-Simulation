@@ -28,7 +28,6 @@ const (
 	Returning                   // heading home
 )
 
-
 type Agent struct {
 	id              int32
 	x, y            int
@@ -40,7 +39,7 @@ type Agent struct {
 	home      int // index into g.towns
 	dest      int
 	mode      TravelMode
-	stayTimer int 
+	stayTimer int
 }
 
 // anchor selects the town used as the agent’s movement reference so travelling agents
@@ -59,7 +58,7 @@ func (a *Agent) inTown(t Town) bool {
 }
 
 // updateTravel controls travel transitions so agents follow a consistent journey from home to a destination and back.
-func (a *Agent) updateTravel(w *World) {
+func (a *Agent) updateTravel(w *World, rng *rand.Rand) {
 	switch a.mode {
 
 	case Local:
@@ -221,7 +220,7 @@ func (a *Agent) Draw(screen *ebiten.Image, camera *Camera) {
 
 }
 
-// checkDirection rejects invalid or unsuitable grid cells before applying the infection probability, 
+// checkDirection rejects invalid or unsuitable grid cells before applying the infection probability,
 // preventing infection from spreading through empty or non-healthy positions.
 func checkDirection(w *World, x int, y int, c *Counts, rng *rand.Rand) {
 	if x < 0 || x >= w.w || y < 0 || y >= w.h {

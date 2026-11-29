@@ -24,6 +24,13 @@ func TestNewStepperPanicsOnUnknownMode(t *testing.T) {
 	NewStepper("unknown", 4)
 }
 
+func TestNewDefaultsToSerialStepper(t *testing.T) {
+	world := New(Config{Width: 1, Height: 1})
+	if _, ok := world.stepper.(*SerialStepper); !ok {
+		t.Fatalf("default stepper has type %T, want *SerialStepper", world.stepper)
+	}
+}
+
 func TestSpawnPosUsesOnlySafeEmptyCells(t *testing.T) {
 	const size = 10
 	safe := make([]bool, size*size)

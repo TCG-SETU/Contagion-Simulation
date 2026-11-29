@@ -104,7 +104,7 @@ func (g *Game) Update() error {
 		}
 		return nil
 	}
-	
+
 	g.world.Step()
 	return nil
 }

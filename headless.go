@@ -7,7 +7,7 @@ func runHeadless(w *World, maxSteps int) {
 	for !w.Done() && w.iteration < maxSteps {
 		w.Step()
 	}
-	
+
 	c := w.Counts()
 
 	fmt.Printf("Finished after %d steps\n", w.iteration)

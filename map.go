@@ -60,9 +60,6 @@ func (m *Map) LoadMask() {
 	}(mapImageMaskFile)
 
 	m.imgMask, _, err = image.Decode(mapImageMaskFile)
-	bounds := m.imgMask.Bounds()
-	m.mw, m.mh = bounds.Dx(), bounds.Dy()
-
 	if err != nil {
 		panic(err)
 	}
@@ -78,6 +75,26 @@ func (m *Map) LoadMask() {
 			m.safe[y*m.mw+x] = !(r == 0 && g == 0 && b == 0)
 		}
 	}
+}
+
+func (m *Map) Resize(width, height int) {
+	if width <= 0 || height <= 0 {
+		panic("map dimensions must be positive")
+	}
+	if width == m.mw && height == m.mh {
+		return
+	}
+
+	oldWidth, oldHeight, oldSafe := m.mw, m.mh, m.safe
+	m.safe = make([]bool, width*height)
+	for y := range height {
+		sourceY := y * oldHeight / height
+		for x := range width {
+			sourceX := x * oldWidth / width
+			m.safe[y*width+x] = oldSafe[sourceY*oldWidth+sourceX]
+		}
+	}
+	m.mw, m.mh = width, height
 }
 
 func (m *Map) IsSafe(x, y int) bool {
