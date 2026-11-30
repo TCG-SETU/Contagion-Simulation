@@ -77,6 +77,7 @@ func (m *Map) LoadMask() {
 	}
 }
 
+// Resize adjusts the map's dimensions while preserving the existing safe and unsafe areas as closely as possible.
 func (m *Map) Resize(width, height int) {
 	if width <= 0 || height <= 0 {
 		panic("map dimensions must be positive")
@@ -97,6 +98,7 @@ func (m *Map) Resize(width, height int) {
 	m.mw, m.mh = width, height
 }
 
+// IsSafe checks whether a location can be used for movement, preventing agents from entering blocked areas.
 func (m *Map) IsSafe(x, y int) bool {
 
 	if x < 0 || x >= m.mw {
