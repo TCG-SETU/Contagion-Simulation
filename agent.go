@@ -90,7 +90,7 @@ func (a *Agent) updateTravel(w *World, rng *rand.Rand) {
 	}
 }
 
-// wander combines random movement with directional guidance so agents explore towns without losing their route between them.
+// flowStep moves agents towards their destination by following the flow field, helping them find an efficient path while avoiding blocked or occupied cells.
 func (a *Agent) flowStep(w *World, town int, rng *rand.Rand) (int, int) {
 	field := w.towns[town].flowField
 	current := field[a.y*w.m.mw+a.x]
@@ -120,6 +120,7 @@ func (a *Agent) flowStep(w *World, town int, rng *rand.Rand) (int, int) {
 	return bestDX, bestDY
 }
 
+// wander combines random movement with directional guidance so agents explore towns without losing their route between them.
 func (a *Agent) wander(w *World, rng *rand.Rand) (int, int) {
 	dx, dy := rng.IntN(3)-1, rng.IntN(3)-1
 
