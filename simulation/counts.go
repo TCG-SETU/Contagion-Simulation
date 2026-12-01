@@ -1,4 +1,4 @@
-package main
+package simulation
 
 type Counts struct {
 	Healthy, Infectious, Infected, Dead, Immune int

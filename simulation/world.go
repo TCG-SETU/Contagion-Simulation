@@ -1,4 +1,4 @@
-package main
+package simulation
 
 import (
 	"math"
@@ -18,9 +18,23 @@ type Config struct {
 	Mode                                   string
 	Workers                                int
 	HideDead                               bool
+	Map                                    *Map
 }
 
 const contagiousTimer = 100
+
+type AgentSnapshot struct {
+	ID              int32
+	X, Y            int
+	State           HealthState
+	TimesInfected   int
+	ContagiousTimer int
+	InfectionTimer  int
+	Home            int
+	Destination     int
+	TravelMode      TravelMode
+	StayTimer       int
+}
 
 type stepIntent struct {
 	agent                   Agent
@@ -40,6 +54,7 @@ type tileWork struct {
 type World struct {
 	rng               *rand.Rand
 	stepper           Stepper
+	mode              string
 	grid              []int32
 	agents            []Agent
 	m                 *Map
@@ -76,9 +91,30 @@ func New(cfg Config) *World {
 		mode = "serial"
 	}
 
+	worldMap := cfg.Map
+	if worldMap == nil {
+		worldMap = &Map{
+			Image:     "images/Springfield_Island.jpg",
+			ImageMask: "images/Springfield_Island_mask.jpg",
+		}
+		worldMap.LoadMask()
+	} else {
+		if worldMap.mw <= 0 || worldMap.mh <= 0 || len(worldMap.safe) != worldMap.mw*worldMap.mh {
+			panic("invalid custom map")
+		}
+		worldMap = &Map{
+			Image:     worldMap.Image,
+			ImageMask: worldMap.ImageMask,
+			mw:        worldMap.mw,
+			mh:        worldMap.mh,
+			safe:      append([]bool(nil), worldMap.safe...),
+		}
+	}
+
 	w := &World{
 		rng:               rand.New(rand.NewPCG(uint64(cfg.Seed), 0)),
 		stepper:           NewStepper(mode, cfg.Workers),
+		mode:              mode,
 		grid:              make([]int32, cfg.Width*cfg.Height),
 		agents:            make([]Agent, cfg.Agents),
 		agentsCount:       cfg.Agents,
@@ -90,12 +126,8 @@ func New(cfg Config) *World {
 		stepDelay:         5,
 		deathChance:       cfg.DeathChance,
 		hideDead:          cfg.HideDead,
-		m: &Map{
-			Image:     "images/Springfield_Island.jpg",
-			ImageMask: "images/Springfield_Island_mask.jpg",
-		},
+		m:                 worldMap,
 	}
-	w.m.LoadMask()
 	w.m.Resize(w.w, w.h)
 
 	baseTowns := [townCount]Town{
@@ -191,6 +223,37 @@ func (w *World) Counts() Counts {
 	return w.counts
 }
 
+func (w *World) Width() int {
+	return w.w
+}
+
+func (w *World) Height() int {
+	return w.h
+}
+
+func (w *World) Iteration() int {
+	return w.iteration
+}
+
+func (w *World) Mode() string {
+	return w.mode
+}
+
+func (w *World) IsSafeCell(x, y int) bool {
+	return w.m.IsSafe(x, y)
+}
+
+func (w *World) AgentAt(x, y int) (AgentSnapshot, bool) {
+	if x < 0 || x >= w.w || y < 0 || y >= w.h {
+		return AgentSnapshot{}, false
+	}
+	id := w.grid[y*w.w+x]
+	if id == emptyCell {
+		return AgentSnapshot{}, false
+	}
+	return snapshotAgent(w.agents[id]), true
+}
+
 func (w *World) recountCounts() {
 	var counts Counts
 	for i := range w.agents {
@@ -213,9 +276,29 @@ func (w *World) recountCounts() {
 	w.counts = counts
 }
 
-// Agents exposes the world's agent slice so rendering and other callers can iterate over the population.
-func (w *World) Agents() []Agent {
-	return w.agents
+// Agents returns a copy of the public state for each agent.
+func (w *World) Agents() []AgentSnapshot {
+	agents := make([]AgentSnapshot, len(w.agents))
+	for i, agent := range w.agents {
+		agents[i] = snapshotAgent(agent)
+	}
+	return agents
+}
+
+func snapshotAgent(agent Agent) AgentSnapshot {
+	return AgentSnapshot{
+		ID:              agent.id,
+		X:               agent.x,
+		Y:               agent.y,
+		State:           agent.state,
+		TimesInfected:   agent.timesInfected,
+		ContagiousTimer: agent.contagiousTimer,
+		InfectionTimer:  agent.infectionTimer,
+		Home:            agent.home,
+		Destination:     agent.dest,
+		TravelMode:      agent.mode,
+		StayTimer:       agent.stayTimer,
+	}
 }
 
 // Done checks the simulation’s terminal conditions so execution can stop once infection has ended or the population has reached the defined outcome.

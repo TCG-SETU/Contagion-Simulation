@@ -1,4 +1,4 @@
-package main
+package simulation
 
 import (
 	"fmt"
@@ -21,6 +21,8 @@ const (
 const (
 	screenWidth  = 1080
 	screenHeight = 1080
+	ScreenWidth  = screenWidth
+	ScreenHeight = screenHeight
 )
 
 // Game constants
@@ -109,8 +111,8 @@ func (g *Game) Update() error {
 	return nil
 }
 
-// newGame builds the world and its camera together so both are initialised from the same configuration.
-func newGame(cfg Config) *Game {
+// NewGame builds the world and its camera together so both are initialised from the same configuration.
+func NewGame(cfg Config) *Game {
 	world := New(cfg)
 
 	return &Game{
@@ -119,8 +121,8 @@ func newGame(cfg Config) *Game {
 	}
 }
 
-// stats gathers the final settings and population results into one string so the graphical run can report its outcome.
-func (g *Game) stats() string {
+// Stats gathers the final settings and population results into one string so the graphical run can report its outcome.
+func (g *Game) Stats() string {
 	counts := g.world.Counts()
 	return fmt.Sprintf(
 		"Game Stats: Size: {%d, %d}  Agents: %d  Starting-Infected: %d  Infection Rate: %f  Infection Duration: %d\nEnd-Agents: %d End-Infected: %d",

@@ -1,4 +1,4 @@
-package main
+package simulation
 
 import "github.com/hajimehoshi/ebiten/v2"
 
@@ -12,7 +12,6 @@ type Camera struct {
 	X, Y float32 // world coordinate shown at the top-left of the screen
 	Zoom float32 // screen pixels per world cell
 }
-
 
 // NewCamera chooses the largest zoom that fits the world on screen initially, giving the player a useful overview without manual adjustment.
 func NewCamera(worldW, worldH int) *Camera {

@@ -1,4 +1,4 @@
-package main
+package simulation
 
 import (
 	"image/color"
@@ -152,7 +152,7 @@ func (a *Agent) wander(w *World, rng *rand.Rand) (int, int) {
 // attemptInfection checks the eight surrounding gird positions for possible infectious.
 // It also updates the agent's infection timers and health states.
 func (a *Agent) attemptInfection(w *World, c *Counts, rng *rand.Rand) {
-	// checks all neighboring positions.
+	// checks all neighbouring positions.
 	for dx := -1; dx <= 1; dx++ {
 		for dy := -1; dy <= 1; dy++ {
 			if dx != 0 || dy != 0 {

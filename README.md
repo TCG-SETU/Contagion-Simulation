@@ -2,7 +2,7 @@
 
 This project is a contagion simulation written in Go. It simulates a population of agents moving around a set grid, where infected agents are able to spread their infection to nearby healthy agents. 
 
-Its displays the grid inside of the terminal and updates over multiple steps
+It displays the grid inside the terminal and updates over multiple steps
 
 ## Colour key
 
@@ -30,12 +30,19 @@ go mod tidy
 git clone <repository-url>
 ```
 
+## Project layout and tests
+
+The simulation library is in `simulation/`, while `main.go` provides the command-line and graphical entry point. External package tests are kept in `test/`; run them with:
+
+```bash
+go test ./...
+```
 
 
 ## Example of simulation running
 
 ```Go
-Game 49 steps
+World 49 steps
 100 infected
 X X X X X X X X X X 
 X X X X X X X X X X 

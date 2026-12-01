@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 
+	"Contagion-Simulation/simulation"
+
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
@@ -24,9 +26,9 @@ func main() {
 	workers := flag.Int("workers", simulationWorkers, "worker count in parallel mode (0 = GOMAXPROCS)")
 	flag.Parse()
 
-	cfg := Config{
-		Width:             1000 * mapScale,
-		Height:            1000 * mapScale,
+	cfg := simulation.Config{
+		Width:             1000 * simulation.MapScale,
+		Height:            1000 * simulation.MapScale,
 		Agents:            65000,
 		InitialInfected:   100,
 		InfectionChance:   0.3,
@@ -39,13 +41,13 @@ func main() {
 	}
 
 	if *headless {
-		runHeadless(New(cfg), *maxSteps)
+		simulation.RunHeadless(simulation.New(cfg), *maxSteps)
 		return
 	}
 
-	game := newGame(cfg)
+	game := simulation.NewGame(cfg)
 
-	ebiten.SetWindowSize(screenWidth, screenHeight)
+	ebiten.SetWindowSize(simulation.ScreenWidth, simulation.ScreenHeight)
 	ebiten.SetWindowTitle("Contagion")
 
 	err := ebiten.RunGame(game)
@@ -53,5 +55,5 @@ func main() {
 		log.Fatal(err)
 	}
 
-	fmt.Println(game.stats())
+	fmt.Println(game.Stats())
 }

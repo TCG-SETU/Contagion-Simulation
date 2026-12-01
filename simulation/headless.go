@@ -1,9 +1,9 @@
-package main
+package simulation
 
 import "fmt"
 
-// runHeadless advances the same world logic without rendering, making it possible to run repeatable simulations without opening a window.
-func runHeadless(w *World, maxSteps int) {
+// RunHeadless advances the same world logic without rendering.
+func RunHeadless(w *World, maxSteps int) {
 	for !w.Done() && w.iteration < maxSteps {
 		w.Step()
 	}

@@ -1,4 +1,4 @@
-package main
+package simulation
 
 import (
 	"image"
@@ -12,7 +12,10 @@ import (
 
 var directions = [8][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}
 
-const mapScale = 2
+const (
+	MapScale = 2
+	mapScale = MapScale
+)
 
 type Map struct {
 	Image, ImageMask string
@@ -20,6 +23,25 @@ type Map struct {
 	imgMask          image.Image
 	safe             []bool
 	mw, mh           int
+}
+
+func NewMap(width, height int, safe []bool) *Map {
+	if width <= 0 || height <= 0 || len(safe) != width*height {
+		panic("invalid map dimensions or safe-cell count")
+	}
+	return &Map{
+		mw:   width,
+		mh:   height,
+		safe: append([]bool(nil), safe...),
+	}
+}
+
+func (m *Map) Width() int {
+	return m.mw
+}
+
+func (m *Map) Height() int {
+	return m.mh
 }
 
 // Draw applies the camera transform and dims the background so agents remain visible against the map.
@@ -123,13 +145,17 @@ func (m *Map) canStep(x, y, dx, dy int) bool {
 	return true
 }
 
+func (m *Map) CanStep(x, y, dx, dy int) bool {
+	return m.canStep(x, y, dx, dy)
+}
+
 func (m *Map) BuildFlowField(cx, cy int) []int32 {
 	distances := make([]int32, m.mw*m.mh)
 	for i := range distances {
 		distances[i] = -1
 	}
 
-	// BFS (Breadth First Search) each tile to the town center (cx, cy)
+	// BFS (Breadth First Search) each tile to the town centre (cx, cy)
 	queue := make([]int32, 0, m.mw*m.mh)
 	start := cy*m.mw + cx
 	distances[start] = 0
