@@ -1,80 +1,85 @@
-# Contagion-Simulation
+# Contagion Simulation
 
-This project is a contagion simulation written in Go. It simulates a population of agents moving around a set grid, where infected agents are able to spread their infection to nearby healthy agents. 
+A Go-based agent simulation rendered with [Ebitengine](https://ebitengine.org/). Agents move between towns on a map, spread infection to nearby healthy agents, and can recover, become immune, or die.
 
-It displays the grid inside the terminal and updates over multiple steps
+## Requirements
 
-## Colour key
+- Go 1.27 (the version declared in `go.mod`)
+- Git, if you are cloning the repository
 
-| Colour    | State    |
-|-----------|----------|
-| Green     | Healthy  |
-| Orange    | Infectious |
-| Red       | Infected |
-| Cyan      | Immune   |
-| Dark grey | Dead     |
+## Run
 
-
-## Installation
-
-* Install Go Land on your computer
-
-Installs Go's Standard Library
+Clone the repository and run the graphical simulation from its root directory:
 
 ```bash
-go mod tidy
+git clone https://github.com/Team-Contagious-Goons/Contagion-Simulation.git
+cd Contagion-Simulation
+go run .
 ```
-* Install Git to clone the repository
+
+The default simulation uses a 2000 × 2000 world with 65,000 agents and 100 initially infected agents. The map and its movement mask are loaded from `images/`.
+
+### Controls
+
+| Key | Action |
+| --- | --- |
+| Space | Pause or resume |
+| N | Advance one step while paused |
+| Arrow keys | Pan the view |
+| `-` / `=` | Zoom out / in |
+
+### Headless mode
+
+Run without opening a window. The simulation stops when there are no active infections or when it reaches the step limit, then prints the final population counts.
 
 ```bash
-git clone <repository-url>
+go run . -headless
 ```
 
-## Project layout and tests
+## Command-line options
 
-The simulation library is in `simulation/`, while `main.go` provides the command-line and graphical entry point. External package tests are kept in `test/`; run them with:
+| Option | Default | Description |
+| --- | --- | --- |
+| `-headless` | `false` | Run without a graphical window |
+| `-max-steps` | `10000` | Maximum number of steps in headless mode |
+| `-seed` | `42` | Random-number generator seed |
+| `-mode` | `parallel` | Simulation mode: `serial` or `parallel` |
+| `-workers` | `0` | Parallel worker count; `0` uses `GOMAXPROCS` |
+| `-hide-dead` | `false` | Hide dead agents in the graphical view |
+
+For example, run a seeded headless simulation in serial mode with a 500-step limit:
+
+```bash
+go run . -headless -mode serial -seed 123 -max-steps 500
+```
+
+## Agent states
+
+| Colour | State |
+| --- | --- |
+| Light green | Healthy |
+| Orange | Infectious |
+| Red | Infected |
+| Cyan | Immune |
+| Dark grey | Dead |
+
+Infectious agents can spread infection to healthy agents in adjacent cells. Infection progresses through the infectious and infected states before an agent recovers; reinfection can result in immunity. The simulation also applies a configurable death chance.
+
+## Project layout
+
+- `main.go` — command-line options and application startup
+- `simulation/` — world, agents, map, rendering, and serial/parallel simulation logic
+- `test/` — tests and benchmarks
+- `images/` — map image and movement mask
+
+## Test
+
+Run all tests with:
 
 ```bash
 go test ./...
 ```
 
+## License
 
-## Example of simulation running
-
-```Go
-World 49 steps
-100 infected
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-X X X X X X X X X X 
-Game Stats: Size: {10, 10}  Agents: 100  Starting-Infected: 10  Infection Rate: 0.100000  Infection Duration: 7 
-End-Agents: 100 End-Infected: 100
-```
-
-## Simulation Settings
-The simulation can be configured by changing the values in the Main function
-
-| Setting | Description |
-| --- | --- |
-| h | Height of the grid |
-| w | Width of the grid |
-| agent Count | Total number of agents |
-| infected Count | Initial amount of infected agents |
-| infection Chance | Chance of the infection spreading to healthy agent |
-| infection Duration | Number of steps an agent remains infected |
-
-
-## Contributing
-
-Contributions are welcome. Please open an issue or a pull request.
-
-## Licence
-
-GPL-3.0
+This project is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
