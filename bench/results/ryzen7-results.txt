@@ -1,0 +1,73 @@
+goos: linux
+goarch: amd64
+pkg: Contagion-Simulation/test
+cpu: AMD Ryzen 7 7735HS with Radeon Graphics
+BenchmarkSimulation
+BenchmarkSimulation/serial
+BenchmarkSimulation/serial/agents=10000
+BenchmarkSimulation/serial/agents=10000-16         	      22	  52624654 ns/op	  19002500 agent-steps/s	    526247 ns/step	 8192000 B/op	     100 allocs/op
+BenchmarkSimulation/serial/agents=20000
+BenchmarkSimulation/serial/agents=20000-16         	      10	 104004756 ns/op	  19229890 agent-steps/s	   1040048 ns/step	16384000 B/op	     100 allocs/op
+BenchmarkSimulation/serial/agents=40000
+BenchmarkSimulation/serial/agents=40000-16         	       4	 260022861 ns/op	  15383263 agent-steps/s	   2600229 ns/step	32768000 B/op	     100 allocs/op
+BenchmarkSimulation/serial/agents=80000
+BenchmarkSimulation/serial/agents=80000-16         	       2	1100260199 ns/op	   7271007 agent-steps/s	  11002602 ns/step	64716800 B/op	     100 allocs/op
+BenchmarkSimulation/serial/agents=100000
+BenchmarkSimulation/serial/agents=100000-16        	       1	1494703635 ns/op	   6690289 agent-steps/s	  14947036 ns/step	80281600 B/op	     100 allocs/op
+BenchmarkSimulation/parallel
+BenchmarkSimulation/parallel/agents=10000
+BenchmarkSimulation/parallel/agents=10000/threads=1
+BenchmarkSimulation/parallel/agents=10000/threads=1-16         	       8	 135743507 ns/op	   7366835 agent-steps/s	   1357435 ns/step	 2797776 B/op	    8127 allocs/op
+BenchmarkSimulation/parallel/agents=10000/threads=2
+BenchmarkSimulation/parallel/agents=10000/threads=2-16         	      12	  93211246 ns/op	  10728319 agent-steps/s	    932112 ns/step	 2855313 B/op	    9630 allocs/op
+BenchmarkSimulation/parallel/agents=10000/threads=4
+BenchmarkSimulation/parallel/agents=10000/threads=4-16         	      18	  71243984 ns/op	  14036273 agent-steps/s	    712440 ns/step	 2915027 B/op	   11028 allocs/op
+BenchmarkSimulation/parallel/agents=10000/threads=8
+BenchmarkSimulation/parallel/agents=10000/threads=8-16         	      20	  59413113 ns/op	  16831301 agent-steps/s	    594131 ns/step	 3036796 B/op	   13828 allocs/op
+BenchmarkSimulation/parallel/agents=10000/threads=10
+BenchmarkSimulation/parallel/agents=10000/threads=10-16        	      20	  58241087 ns/op	  17170009 agent-steps/s	    582411 ns/step	 3098147 B/op	   15229 allocs/op
+BenchmarkSimulation/parallel/agents=20000
+BenchmarkSimulation/parallel/agents=20000/threads=1
+BenchmarkSimulation/parallel/agents=20000/threads=1-16         	       3	 351349032 ns/op	   5692345 agent-steps/s	   3513490 ns/step	 5536032 B/op	   12651 allocs/op
+BenchmarkSimulation/parallel/agents=20000/threads=2
+BenchmarkSimulation/parallel/agents=20000/threads=2-16         	       6	 181994425 ns/op	  10989348 agent-steps/s	   1819944 ns/step	 5592072 B/op	   14151 allocs/op
+BenchmarkSimulation/parallel/agents=20000/threads=4
+BenchmarkSimulation/parallel/agents=20000/threads=4-16         	       8	 134207009 ns/op	  14902351 agent-steps/s	   1342070 ns/step	 5652886 B/op	   15551 allocs/op
+BenchmarkSimulation/parallel/agents=20000/threads=8
+BenchmarkSimulation/parallel/agents=20000/threads=8-16         	      10	 111408347 ns/op	  17951976 agent-steps/s	   1114083 ns/step	 5774563 B/op	   18351 allocs/op
+BenchmarkSimulation/parallel/agents=20000/threads=10
+BenchmarkSimulation/parallel/agents=20000/threads=10-16        	      10	 100262365 ns/op	  19947664 agent-steps/s	   1002624 ns/step	 5835347 B/op	   19751 allocs/op
+BenchmarkSimulation/parallel/agents=40000
+BenchmarkSimulation/parallel/agents=40000/threads=1
+BenchmarkSimulation/parallel/agents=40000/threads=1-16         	       2	 825678441 ns/op	   4844501 agent-steps/s	   8256784 ns/step	10961408 B/op	   20121 allocs/op
+BenchmarkSimulation/parallel/agents=40000/threads=2
+BenchmarkSimulation/parallel/agents=40000/threads=2-16         	       3	 396474771 ns/op	  10088914 agent-steps/s	   3964748 ns/step	11017413 B/op	   21621 allocs/op
+BenchmarkSimulation/parallel/agents=40000/threads=4
+BenchmarkSimulation/parallel/agents=40000/threads=4-16         	       5	 261260830 ns/op	  15310370 agent-steps/s	   2612608 ns/step	11078240 B/op	   23021 allocs/op
+BenchmarkSimulation/parallel/agents=40000/threads=8
+BenchmarkSimulation/parallel/agents=40000/threads=8-16         	       6	 203467389 ns/op	  19659170 agent-steps/s	   2034674 ns/step	11199928 B/op	   25821 allocs/op
+BenchmarkSimulation/parallel/agents=40000/threads=10
+BenchmarkSimulation/parallel/agents=40000/threads=10-16        	       6	 196312233 ns/op	  20375704 agent-steps/s	   1963122 ns/step	11261424 B/op	   27222 allocs/op
+BenchmarkSimulation/parallel/agents=80000
+BenchmarkSimulation/parallel/agents=80000/threads=1
+BenchmarkSimulation/parallel/agents=80000/threads=1-16         	       1	2671457556 ns/op	   2994620 agent-steps/s	  26714576 ns/step	21832976 B/op	   34470 allocs/op
+BenchmarkSimulation/parallel/agents=80000/threads=2
+BenchmarkSimulation/parallel/agents=80000/threads=2-16         	       1	1412191772 ns/op	   5664953 agent-steps/s	  14121918 ns/step	21888992 B/op	   35970 allocs/op
+BenchmarkSimulation/parallel/agents=80000/threads=4
+BenchmarkSimulation/parallel/agents=80000/threads=4-16         	       2	 796390640 ns/op	  10045321 agent-steps/s	   7963906 ns/step	21949800 B/op	   37370 allocs/op
+BenchmarkSimulation/parallel/agents=80000/threads=8
+BenchmarkSimulation/parallel/agents=80000/threads=8-16         	       2	 578905848 ns/op	  13819173 agent-steps/s	   5789058 ns/step	22071424 B/op	   40170 allocs/op
+BenchmarkSimulation/parallel/agents=80000/threads=10
+BenchmarkSimulation/parallel/agents=80000/threads=10-16        	       2	 548904844 ns/op	  14574475 agent-steps/s	   5489048 ns/step	22132352 B/op	   41571 allocs/op
+BenchmarkSimulation/parallel/agents=100000
+BenchmarkSimulation/parallel/agents=100000/threads=1
+BenchmarkSimulation/parallel/agents=100000/threads=1-16        	       1	3888626672 ns/op	   2571602 agent-steps/s	  38886267 ns/step	27291744 B/op	   42385 allocs/op
+BenchmarkSimulation/parallel/agents=100000/threads=2
+BenchmarkSimulation/parallel/agents=100000/threads=2-16        	       1	1943535987 ns/op	   5145261 agent-steps/s	  19435360 ns/step	27347632 B/op	   43884 allocs/op
+BenchmarkSimulation/parallel/agents=100000/threads=4
+BenchmarkSimulation/parallel/agents=100000/threads=4-16        	       1	1271807184 ns/op	   7862827 agent-steps/s	  12718072 ns/step	27408560 B/op	   45285 allocs/op
+BenchmarkSimulation/parallel/agents=100000/threads=8
+BenchmarkSimulation/parallel/agents=100000/threads=8-16        	       2	 844220476 ns/op	  11845247 agent-steps/s	   8442205 ns/step	27530088 B/op	   48084 allocs/op
+BenchmarkSimulation/parallel/agents=100000/threads=10
+BenchmarkSimulation/parallel/agents=100000/threads=10-16       	       2	 813715756 ns/op	  12289304 agent-steps/s	   8137158 ns/step	27591008 B/op	   49485 allocs/op
+PASS

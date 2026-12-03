@@ -1,0 +1,142 @@
+goos: windows
+goarch: amd64
+pkg: Contagion-Simulation/test
+cpu: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz
+=== RUN   BenchmarkSimulation
+BenchmarkSimulation
+=== RUN   BenchmarkSimulation/serial
+BenchmarkSimulation/serial
+=== RUN   BenchmarkSimulation/serial/agents=10000
+BenchmarkSimulation/serial/agents=10000
+BenchmarkSimulation/serial/agents=10000-12
+      21          52538438 ns/op          19033683 agent-steps/s            525384 ns/step       8192000 B/op        100 allocs/op
+=== RUN   BenchmarkSimulation/serial/agents=20000
+BenchmarkSimulation/serial/agents=20000
+BenchmarkSimulation/serial/agents=20000-12
+      10         119698160 ns/op          16708695 agent-steps/s           1196982 ns/step      16384000 B/op        100 allocs/op
+=== RUN   BenchmarkSimulation/serial/agents=40000
+BenchmarkSimulation/serial/agents=40000
+BenchmarkSimulation/serial/agents=40000-12
+       4         361748625 ns/op          11057402 agent-steps/s           3617486 ns/step      32768000 B/op        100 allocs/op
+=== RUN   BenchmarkSimulation/serial/agents=80000
+BenchmarkSimulation/serial/agents=80000
+BenchmarkSimulation/serial/agents=80000-12
+       2         962095200 ns/op           8315185 agent-steps/s           9620952 ns/step      64716800 B/op        100 allocs/op
+=== RUN   BenchmarkSimulation/serial/agents=100000
+BenchmarkSimulation/serial/agents=100000
+BenchmarkSimulation/serial/agents=100000-12
+       1        1478603300 ns/op           6763139 agent-steps/s          14786033 ns/step      80281600 B/op        100 allocs/op
+=== RUN   BenchmarkSimulation/parallel
+BenchmarkSimulation/parallel
+=== RUN   BenchmarkSimulation/parallel/agents=10000
+BenchmarkSimulation/parallel/agents=10000
+=== RUN   BenchmarkSimulation/parallel/agents=10000/threads=1
+BenchmarkSimulation/parallel/agents=10000/threads=1
+BenchmarkSimulation/parallel/agents=10000/threads=1-12
+       7         153389500 ns/op           6519351 agent-steps/s           1533895 ns/step       2797776 B/op       8127 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=10000/threads=2
+BenchmarkSimulation/parallel/agents=10000/threads=2
+BenchmarkSimulation/parallel/agents=10000/threads=2-12
+      10         103659630 ns/op           9646957 agent-steps/s           1036596 ns/step       2855230 B/op       9630 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=10000/threads=4
+BenchmarkSimulation/parallel/agents=10000/threads=4
+BenchmarkSimulation/parallel/agents=10000/threads=4-12
+      15          72335707 ns/op          13824431 agent-steps/s            723357 ns/step       2915973 B/op      11030 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=10000/threads=8
+BenchmarkSimulation/parallel/agents=10000/threads=8
+BenchmarkSimulation/parallel/agents=10000/threads=8-12
+      18          67880689 ns/op          14731730 agent-steps/s            678807 ns/step       3037006 B/op      13828 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=10000/threads=10
+BenchmarkSimulation/parallel/agents=10000/threads=10
+BenchmarkSimulation/parallel/agents=10000/threads=10-12
+      16          67429700 ns/op          14830260 agent-steps/s            674297 ns/step       3098247 B/op      15229 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=20000
+BenchmarkSimulation/parallel/agents=20000
+=== RUN   BenchmarkSimulation/parallel/agents=20000/threads=1
+BenchmarkSimulation/parallel/agents=20000/threads=1
+BenchmarkSimulation/parallel/agents=20000/threads=1-12
+       3         341784433 ns/op           5851642 agent-steps/s           3417844 ns/step       5536032 B/op      12651 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=20000/threads=2
+BenchmarkSimulation/parallel/agents=20000/threads=2
+BenchmarkSimulation/parallel/agents=20000/threads=2-12
+       6         210572267 ns/op           9497927 agent-steps/s           2105723 ns/step       5592056 B/op      14151 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=20000/threads=4
+BenchmarkSimulation/parallel/agents=20000/threads=4
+BenchmarkSimulation/parallel/agents=20000/threads=4-12
+       8         138486025 ns/op          14441890 agent-steps/s           1384860 ns/step       5652912 B/op      15551 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=20000/threads=8
+BenchmarkSimulation/parallel/agents=20000/threads=8
+BenchmarkSimulation/parallel/agents=20000/threads=8-12
+       9         118304867 ns/op          16905475 agent-steps/s           1183049 ns/step       5774583 B/op      18351 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=20000/threads=10
+BenchmarkSimulation/parallel/agents=20000/threads=10
+BenchmarkSimulation/parallel/agents=20000/threads=10-12
+       9         113665967 ns/op          17595416 agent-steps/s           1136660 ns/step       5835335 B/op      19751 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=40000
+BenchmarkSimulation/parallel/agents=40000
+=== RUN   BenchmarkSimulation/parallel/agents=40000/threads=1
+BenchmarkSimulation/parallel/agents=40000/threads=1
+BenchmarkSimulation/parallel/agents=40000/threads=1-12
+       1        1059363900 ns/op           3775851 agent-steps/s          10593639 ns/step      10961408 B/op      20121 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=40000/threads=2
+BenchmarkSimulation/parallel/agents=40000/threads=2
+BenchmarkSimulation/parallel/agents=40000/threads=2-12
+       2         509205050 ns/op           7855382 agent-steps/s           5092050 ns/step      11017424 B/op      21621 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=40000/threads=4
+BenchmarkSimulation/parallel/agents=40000/threads=4
+BenchmarkSimulation/parallel/agents=40000/threads=4-12
+       4         344476650 ns/op          11611818 agent-steps/s           3444766 ns/step      11078320 B/op      23021 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=40000/threads=8
+BenchmarkSimulation/parallel/agents=40000/threads=8
+BenchmarkSimulation/parallel/agents=40000/threads=8-12
+       5         254583940 ns/op          15711910 agent-steps/s           2545839 ns/step      11199868 B/op      25821 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=40000/threads=10
+BenchmarkSimulation/parallel/agents=40000/threads=10
+BenchmarkSimulation/parallel/agents=40000/threads=10-12
+       4         256235375 ns/op          15610647 agent-steps/s           2562354 ns/step      11260784 B/op      27222 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=80000
+BenchmarkSimulation/parallel/agents=80000
+=== RUN   BenchmarkSimulation/parallel/agents=80000/threads=1
+BenchmarkSimulation/parallel/agents=80000/threads=1
+BenchmarkSimulation/parallel/agents=80000/threads=1-12
+       1        2705074400 ns/op           2957405 agent-steps/s          27050744 ns/step      21832976 B/op      34470 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=80000/threads=2
+BenchmarkSimulation/parallel/agents=80000/threads=2
+BenchmarkSimulation/parallel/agents=80000/threads=2-12
+       1        1523623300 ns/op           5250642 agent-steps/s          15236233 ns/step      21888976 B/op      35970 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=80000/threads=4
+BenchmarkSimulation/parallel/agents=80000/threads=4
+BenchmarkSimulation/parallel/agents=80000/threads=4-12
+       2         850350350 ns/op           9407887 agent-steps/s           8503504 ns/step      21949872 B/op      37370 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=80000/threads=8
+BenchmarkSimulation/parallel/agents=80000/threads=8
+BenchmarkSimulation/parallel/agents=80000/threads=8-12
+       2         685968900 ns/op          11662336 agent-steps/s           6859689 ns/step      22071480 B/op      40170 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=80000/threads=10
+BenchmarkSimulation/parallel/agents=80000/threads=10
+BenchmarkSimulation/parallel/agents=80000/threads=10-12
+       2         607273100 ns/op          13173645 agent-steps/s           6072731 ns/step      22134952 B/op      41576 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=100000
+BenchmarkSimulation/parallel/agents=100000
+=== RUN   BenchmarkSimulation/parallel/agents=100000/threads=1
+BenchmarkSimulation/parallel/agents=100000/threads=1
+BenchmarkSimulation/parallel/agents=100000/threads=1-12
+       1        3583589900 ns/op           2790498 agent-steps/s          35835899 ns/step      27291744 B/op      42385 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=100000/threads=2
+BenchmarkSimulation/parallel/agents=100000/threads=2
+BenchmarkSimulation/parallel/agents=100000/threads=2-12
+       1        2176880600 ns/op           4593729 agent-steps/s          21768806 ns/step      27347760 B/op      43885 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=100000/threads=4
+BenchmarkSimulation/parallel/agents=100000/threads=4
+BenchmarkSimulation/parallel/agents=100000/threads=4-12
+       1        1332337400 ns/op           7505606 agent-steps/s          13323374 ns/step      27408576 B/op      45285 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=100000/threads=8
+BenchmarkSimulation/parallel/agents=100000/threads=8
+BenchmarkSimulation/parallel/agents=100000/threads=8-12
+       2         929928100 ns/op          10753520 agent-steps/s           9299281 ns/step      27530216 B/op      48085 allocs/op
+=== RUN   BenchmarkSimulation/parallel/agents=100000/threads=10
+BenchmarkSimulation/parallel/agents=100000/threads=10
+BenchmarkSimulation/parallel/agents=100000/threads=10-12
+       2         851650500 ns/op          11741906 agent-steps/s           8516505 ns/step      27591000 B/op      49485 allocs/op
+PASS
+ok      Contagion-Simulation/test       107.126s
