@@ -1,0 +1,21 @@
+PROJECT_NAME           = "Contagion Simulation"
+PROJECT_BRIEF          = "Go-based agent contagion simulation"
+OUTPUT_DIRECTORY       = docs
+
+INPUT                  = README.md docs/architecture.md simulation
+FILE_PATTERNS          = *.md *.go
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE  = README.md
+EXTENSION_MAPPING      = go=C++
+FILTER_PATTERNS        = *.go="go run tools/doxygen_filter.go --"
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+MARKDOWN_SUPPORT       = YES
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+WARN_AS_ERROR          = NO
+QUIET                  = NO

@@ -63,7 +63,7 @@ go run . -headless -mode serial -seed 123 -max-steps 500
 | Cyan | Immune |
 | Dark grey | Dead |
 
-Infectious agents can spread infection to healthy agents in adjacent cells. Infection progresses through the infectious and infected states before an agent recovers; reinfection can result in immunity. The simulation also applies a configurable death chance.
+Infectious and infected agents can spread infection to healthy agents in adjacent cells. Infection progresses through the infectious and infected states before an agent recovers; reinfection can result in immunity. The simulation also applies a configurable death chance.
 
 ## Project layout
 
@@ -71,6 +71,20 @@ Infectious agents can spread infection to healthy agents in adjacent cells. Infe
 - `simulation/` — world, agents, map, rendering, and serial/parallel simulation logic
 - `test/` — tests and benchmarks
 - `images/` — map image and movement mask
+
+## Documentation site
+
+The project guide, [architecture overview](docs/architecture.md), and
+documentation comments in `simulation/` can be rendered as a searchable HTML
+site with [Doxygen](https://www.doxygen.nl/).
+Install Doxygen, then run this command from the repository root:
+
+```bash
+doxygen Doxyfile
+```
+
+Open `docs/html/index.html` to browse the site. Generated files are not
+tracked by Git.
 
 ## Test
 
