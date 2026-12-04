@@ -2,6 +2,12 @@
 
 A Go-based agent simulation rendered with [Ebitengine](https://ebitengine.org/). Agents move between towns on a map, spread infection to nearby healthy agents, and can recover, become immune, or die.
 
+## Contributors
+- Oliwier Jakubiec
+- Darian Byrne
+- Milosz Cwynar
+- Sam Cardo
+  
 ## Requirements
 
 - Go 1.27 (the version declared in `go.mod`)
